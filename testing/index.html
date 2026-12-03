@@ -52,12 +52,6 @@
     <div id="stableBox"><p data-t="loading">Cargando...</p></div>
   </div>
 
-  <div class="card">
-    <h2 data-t="tracksTitle">Pistas de Google Play</h2>
-    <div class="kv"><span class="k" data-t="internal">Prueba interna</span><span class="v"><span class="pill on" data-t="internalState">Activa (100% a los testers internos)</span></span></div>
-    <div class="kv"><span class="k" data-t="closed">Prueba cerrada</span><span class="v"><span class="pill off" data-t="closedState">En preparación: la producción requiere 12 testers por 14 días</span></span></div>
-    <p style="margin-top:12px" data-t="tracksNote">El estado de las pistas lo controla Google Play Console; esta página refleja la configuración conocida al 12 de octubre de 2026.</p>
-  </div>
 
 
   <div class="card">
@@ -69,7 +63,6 @@
   <div class="card">
     <h2 data-t="joinTitle">Cómo unirte</h2>
     <ul>
-      <li data-t="join1">Prueba interna: pide una invitación a Nivelato Labs; tu correo se agrega a la lista de testers en Play Console y aceptas la invitación de Google Play.</li>
       <li data-t="join2">Flujo de medidas (web): ya está activo para todas las cuentas de Nivelato; no hay inscripción ni canal beta.</li>
       <li data-t="join3">¿Ya estás probando? Envía comentarios desde la página de soporte de Nivelato Labs.</li>
     </ul>
@@ -84,28 +77,18 @@ import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase
 
 const T = {
   es: { tag:'Pruebas', title:'Pistas de prueba', sub:'Qué está corriendo dónde, leído directamente del registro de versiones de Nivelato. Sin números inventados: si un dato no está publicado, la página lo dice.',
-    stableTitle:'Versión actual', tracksTitle:'Pistas de Google Play',
-    internal:'Prueba interna', internalState:'Activa (100% a los testers internos)',
-    closed:'Prueba cerrada', closedState:'En preparación: la producción requiere 12 testers por 14 días',
-    tracksNote:'El estado de las pistas lo controla Google Play Console; esta página refleja la configuración conocida al 12 de octubre de 2026.',
-    flowTitle:'Flujo nuevo de medidas', flowText:'El flujo de medidas rediseñado ya es el flujo principal para todas las cuentas: paso 1 (cliente, proyecto y ubicación) y dimensiones base.', flowBtn:'Abrir el flujo nuevo',
+    stableTitle:'Versión actual', flowTitle:'Flujo nuevo de medidas', flowText:'El flujo de medidas rediseñado ya es el flujo principal para todas las cuentas: paso 1 (cliente, proyecto y ubicación) y dimensiones base.', flowBtn:'Abrir el flujo nuevo',
     joinTitle:'Cómo unirte',
-    join1:'Prueba interna: pide una invitación a Nivelato Labs; tu correo se agrega a la lista de testers en Play Console y aceptas la invitación de Google Play.',
     join2:'Flujo de medidas (web): ya está activo para todas las cuentas de Nivelato; no hay inscripción ni canal beta.',
     join3:'¿Ya estás probando? Envía comentarios desde la página de soporte de Nivelato Labs.',
-    loading:'Cargando...', version:'Versión', androidBuild:'Android (código)', webBackend:'Backend web', commit:'Commit', updated:'Actualizado', backfilled:'Dato retroactivo',
+    loading:'Cargando...', version:'Versión', webBackend:'Backend web', commit:'Commit', updated:'Actualizado', backfilled:'Dato retroactivo',
     unavailable:'El registro no está disponible ahora mismo.', desc:'Descripción' },
   en: { tag:'Testing', title:'Testing tracks', sub:'What is running where, read directly from the Nivelato version registry. No invented numbers: if a fact is not published, the page says so.',
-    stableTitle:'Current version', tracksTitle:'Google Play tracks',
-    internal:'Internal testing', internalState:'Active (100% to internal testers)',
-    closed:'Closed testing', closedState:'In preparation: production requires 12 testers for 14 days',
-    tracksNote:'Track state is controlled by Google Play Console; this page reflects the known configuration as of October 12, 2026.',
-    flowTitle:'New measurement flow', flowText:'The redesigned measurement flow is now the main flow for every account: step 1 (customer, project, and location) and base dimensions.', flowBtn:'Open the new flow',
+    stableTitle:'Current version', flowTitle:'New measurement flow', flowText:'The redesigned measurement flow is now the main flow for every account: step 1 (customer, project, and location) and base dimensions.', flowBtn:'Open the new flow',
     joinTitle:'How to join',
-    join1:'Internal testing: ask Nivelato Labs for an invite; your email is added to the Play Console tester list and you accept the Google Play invitation.',
     join2:'Measurement flow (web): it is already active for every Nivelato account; there is no enrollment and no beta channel.',
     join3:'Already testing? Send feedback from the Nivelato Labs support page.',
-    loading:'Loading...', version:'Version', androidBuild:'Android (code)', webBackend:'Web backend', commit:'Commit', updated:'Updated', backfilled:'Backfilled record',
+    loading:'Loading...', version:'Version', webBackend:'Web backend', commit:'Commit', updated:'Updated', backfilled:'Backfilled record',
     unavailable:'The registry is not available right now.', desc:'Description' }
 };
 let lang = localStorage.getItem('niv-lang') || 'es';
@@ -124,14 +107,12 @@ async function get(id){ const s = await getDoc(doc(db, 'app_updates', id)); retu
 async function load(){
   const stableBox = document.getElementById('stableBox');
   try {
-    const [latest, android, backend] = await Promise.all([
-      get('latest'), get('android'), get('backend')]);
+    const [latest, backend] = await Promise.all([
+      get('latest'), get('backend')]);
     let html = '';
     if (latest) html += kv(T[lang].version, '<span class="mono">' + esc(latest.version) + '</span>');
-    if (android) html += kv(T[lang].androidBuild, '<span class="mono">' + esc(android.versionCode) + ' · ' + esc(android.friendlyVersion || '') + '</span>');
     if (backend) html += kv(T[lang].webBackend, esc(backend.friendlyVersion || '') + (backend.backfilled ? ' · ' + esc(T[lang].backfilled) : ''));
     if (backend) html += kv(T[lang].commit, '<span class="mono">' + esc(String(backend.commit || '').slice(0, 12)) + '</span>');
-    if (android && android.stampedAt) html += kv(T[lang].updated, esc(fmtTs(android.stampedAt)));
     stableBox.innerHTML = html || '<p>' + esc(T[lang].unavailable) + '</p>';
   } catch (e) {
     stableBox.innerHTML = '<p>' + esc(T[lang].unavailable) + '</p>';
