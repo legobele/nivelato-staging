@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0e0e10" />
+<link rel="manifest" href="/nivelato-staging/manifest.json" />
+<title>Nivelato - Nueva medida</title>
+<meta name="description" content="Nueva medida en Nivelato: captura las dimensiones del hueco, aplica el offset y deja la medida lista para cotizar en minutos.">
+<meta name="robots" content="noindex, nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/nivelato-staging/niv-dark.css" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--niv-bg);
+    color: var(--niv-text);
+    font-family: 'Inter', system-ui, sans-serif;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Progress state tokens (design system, legend updated Oct 12):
+     FIVE states. orange solid = Not done yet, yellow SOLID = Ongoing
+     (the item/step itself), green solid = Done, red solid = Error,
+     yellow DASHED = Ongoing (section). Stroke carries scope: solid is
+     item-level, dashed is section-level. The rail lists sections, so
+     rail rings use: todo (orange solid), ongoing-section (yellow
+     dashed, the open section), done (green solid), error (red solid).
+     Solid yellow 'ongoing' stays in the token set for per-item state
+     inside a section's cards. */
+  :root {
+    --flow-todo: #fb923c;
+    --flow-doing: #facc15;
+    --flow-done: var(--niv-green);
+    --flow-error: var(--niv-red);
+    --flow-salmon: #f1948a;
+  }
+
+  .flow-shell {
+    display: flex;
+    gap: var(--niv-inset);
+    padding: var(--niv-inset);
+    height: 100dvh;
+  }
+
+  /* ---------- left rail ---------- */
+  .flow-rail {
+    width: 264px; flex: none;
+    display: flex; flex-direction: column;
+    background: var(--niv-surface);
+    border: 1px solid var(--niv-border);
+    border-radius: var(--niv-radius);
+    padding: 24px 20px;
+    min-height: 0;
+  }
+  .flow-watermark {
+    display: none;
+    color: #ff3b30;
+    font-weight: 800; font-size: 13px; letter-spacing: .02em;
+    margin-bottom: 8px; word-break: break-all;
+  }
+  .flow-watermark.on { display: block; }
+  .flow-brand { font-size: 30px; font-weight: 600; line-height: 1.05; margin: 0 0 12px; }
+  .flow-context { font-size: 14px; line-height: 1.45; margin-bottom: 16px; word-break: break-word; }
+  .flow-context .dim { color: var(--niv-text-dim); }
+  .flow-context .ctx-id { color: var(--niv-text-dim); font-size: 13px; }
+
+  .flow-progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .flow-progress {
+    position: relative; flex: 1; height: 8px;
+    border: 1px solid var(--niv-border); border-radius: var(--niv-pill);
+    background: var(--niv-surface-2); overflow: hidden;
+  }
+  .flow-progress-fill {
+    position: absolute; inset: 0 auto 0 0; width: 0%;
+    background: var(--niv-accent);
+    border-radius: var(--niv-pill);
+    transition: width .35s ease;
+  }
+  /* The dot is never positioned by renderProgress() (it only sets the
+     fill width), so it sat as a static green nub wherever the markup
+     left it. Hidden: the slim fill alone reads as progress now. */
+  .flow-progress-dot {
+    display: none;
+  }
+  .flow-progress-label { font-size: 14px; font-weight: 600; white-space: nowrap; }
+
+  .flow-sections { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .flow-section {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    background: transparent; border: 1px solid transparent; border-radius: 12px;
+    color: var(--niv-text); font: 500 15px 'Inter', system-ui, sans-serif;
+    text-align: left; padding: 8px 12px; cursor: pointer;
+  }
+  .flow-section:hover { background: var(--niv-surface-2); }
+  .flow-section.active { background: var(--niv-surface-2); border-color: var(--niv-border-soft); }
+  .flow-ring {
+    flex: none; width: 22px; height: 22px; border-radius: 50%;
+    border: 3px solid var(--flow-todo); background: transparent;
+  }
+  .flow-ring[data-state="todo"] { border-color: var(--flow-todo); }
+  .flow-ring[data-state="ongoing"] { border-color: var(--flow-doing); }
+  .flow-ring[data-state="ongoing-section"] { border-color: var(--flow-doing); border-style: dashed; }
+  .flow-ring[data-state="done"] { border-color: var(--flow-done); }
+  .flow-ring[data-state="error"] { border-color: var(--flow-error); }
+  .flow-hint { font-size: 13px; color: var(--flow-doing); min-height: 18px; margin: 4px 2px 0; }
+
+  /* ---------- free plan rail card (sidebar banner zone) ---------- */
+  .flow-plan-card {
+    display: none;
+    background: var(--niv-surface-2); color: var(--niv-text);
+    border: 1px solid var(--niv-border-soft); border-radius: 12px;
+    padding: 16px; margin: 0 0 12px; font-size: 14px; line-height: 1.55;
+  }
+  .flow-plan-card.on { display: block; }
+  .flow-plan-card strong { display: block; font-size: 14px; margin-bottom: 4px; }
+  .flow-plan-card .plan { color: var(--niv-text-dim); font-size: 13px; }
+
+  .flow-rail-spacer { flex: 1; }
+
+  /* ---------- user chip + menu ---------- */
+  .flow-user { position: relative; margin-top: 16px; }
+  .flow-chip {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    background: transparent; border: 1px solid transparent; border-radius: 12px;
+    color: var(--niv-text); font-family: inherit; text-align: left;
+    padding: 8px; cursor: pointer;
+  }
+  .flow-chip:hover { background: var(--niv-surface-2); }
+  .flow-avatar {
+    flex: none; width: 38px; height: 38px; border-radius: 50%;
+    background: var(--niv-surface-2); border: 1px solid var(--niv-border-soft);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px; overflow: hidden;
+  }
+  .flow-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .flow-chip-meta { min-width: 0; }
+  .flow-chip-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flow-chip-email { font-size: 13px; color: var(--niv-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flow-menu {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 8px);
+    background: var(--niv-surface); border: 1px solid var(--niv-border);
+    border-radius: 14px; padding: 8px; display: none; z-index: 40;
+    box-shadow: 0 16px 48px rgba(0,0,0,.5);
+  }
+  .flow-menu.open { display: block; }
+  .flow-menu button {
+    display: block; width: 100%; text-align: left;
+    background: transparent; border: 1px solid var(--niv-border-soft);
+    border-radius: var(--niv-pill); color: var(--niv-text);
+    font: 600 14.5px 'Inter', system-ui, sans-serif;
+    padding: 12px 16px; margin-bottom: 8px; cursor: pointer;
+  }
+  .flow-menu button:last-child { margin-bottom: 0; }
+  .flow-menu button:hover { background: var(--niv-surface-2); }
+
+  /* ---------- main column ---------- */
+  .flow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--niv-inset); min-height: 0; }
+  .flow-graph-panel {
+    position: relative; flex: 1.25; min-height: 340px;
+    background:
+      linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px),
+      #0e0e10;
+    background-size: 28px 28px;
+    border: 1px solid var(--niv-border); border-radius: var(--niv-radius);
+    overflow: hidden;
+  }
+  .flow-graph-tag {
+    position: absolute; top: 12px; left: 14px; z-index: 3;
+    font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--niv-text-dim); background: rgba(14,14,16,.72);
+    border: 1px solid var(--niv-border-soft); border-radius: var(--niv-pill);
+    padding: 4px 12px; pointer-events: none;
+  }
+  #flow-graph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .flow-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--niv-inset); align-items: start; }
+  .flow-card {
+    background: var(--niv-surface); border: 1px solid var(--niv-border);
+    border-radius: var(--niv-radius); padding: 24px;
+  }
+  .flow-card h2 { font-size: 19px; margin: 0 0 16px; text-align: center; }
+  .flow-opt {
+    display: block; width: 100%; margin-bottom: 12px;
+    background: transparent; border: 1px solid var(--niv-border);
+    border-radius: var(--niv-pill); color: var(--niv-text);
+    font: 500 15px 'Inter', system-ui, sans-serif;
+    padding: 12px 20px; cursor: pointer; text-align: center;
+  }
+  .flow-opt:last-child { margin-bottom: 0; }
+  .flow-opt:hover { background: var(--niv-surface-2); }
+  .flow-opt.selected { border-color: var(--niv-accent); background: var(--niv-surface-2); font-weight: 600; }
+  .flow-why { margin-top: 16px; border-top: 1px solid var(--niv-border-soft); padding-top: 12px; }
+  .flow-why h3 { font-size: 14px; margin: 0 0 4px; }
+  .flow-why p { font-size: 14px; color: var(--niv-text-dim); line-height: 1.5; margin: 0; }
+
+  /* ---------- review summary (final step) ----------
+     Label/value rows with design-system breathing room: a full
+     padding block per row instead of tight stacked lines, hairline
+     dividers between rows, none after the last. */
+  .flow-summary { display: flex; flex-direction: column; margin: 20px 0 24px; font-size: 15px; }
+  .flow-summary-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 16px; padding: 12px 2px;
+    border-bottom: 1px solid var(--niv-border-soft);
+  }
+  .flow-summary-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .flow-summary-row .k { color: var(--niv-text-dim); }
+  .flow-summary-row .v { font-weight: 600; text-align: right; }
+
+  .flow-projects { margin-top: 8px; display: none; }
+  .flow-projects.open { display: block; }
+  .flow-projects .flow-opt { font-size: 14px; padding: 12px 16px; }
+  .flow-empty { font-size: 14px; color: var(--niv-text-dim); text-align: center; padding: 8px 0 2px; }
+
+  .flow-loc-input {
+    width: 100%; background: transparent; border: 1px solid var(--niv-border);
+    border-radius: var(--niv-pill); color: var(--niv-text);
+    font: 400 16px 'Inter', system-ui, sans-serif; padding: 12px 20px;
+    text-align: left; margin-bottom: 12px;
+  }
+  .flow-loc-input::placeholder { color: var(--niv-text-dim); }
+  .flow-loc-input:focus { outline: none; border-color: var(--niv-accent); }
+  .flow-geo-status { font-size: 13px; color: var(--niv-text-dim); min-height: 18px; text-align: center; margin-top: 12px; }
+  .flow-geo-status.err { color: var(--flow-error); }
+
+  /* ---------- base dimensions step ---------- */
+  .flow-dims-wrap { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--niv-inset); align-items: stretch; }
+  .flow-dims-wrap > * { min-width: 0; }
+  .flow-card, .flow-why-panel { min-width: 0; }
+  .flow-dims-card h2 { text-align: left; }
+  .flow-dims-unit { color: var(--niv-text-dim); font-size: 14px; margin: -8px 0 20px; }
+  .flow-dim-row { display: flex; align-items: flex-end; gap: 16px; }
+  .flow-dim-group { flex: 1; min-width: 0; }
+  .flow-dim-group label { display: block; font-size: 13px; font-weight: 600; color: var(--niv-text-dim); margin-bottom: 8px; }
+  .flow-dim-pair { display: flex; gap: 8px; }
+  .flow-whole {
+    flex: 1; min-width: 0; background: var(--niv-surface-2);
+    border: 1px solid var(--niv-border-soft); border-radius: 12px;
+    color: var(--niv-text); font: 400 15px 'Inter', system-ui, sans-serif;
+    padding: 12px 12px;
+  }
+  .flow-whole:focus { outline: none; border-color: var(--niv-accent); }
+  .flow-frac {
+    flex: none; width: 108px; background: var(--niv-surface-2);
+    border: 1px solid var(--niv-border-soft); border-radius: 12px;
+    color: var(--niv-text); font: 400 15px 'Inter', system-ui, sans-serif;
+    padding: 12px 12px; color-scheme: dark;
+  }
+  .flow-frac:focus { outline: none; border-color: var(--niv-accent); }
+  .flow-x { font-size: 20px; font-weight: 600; color: var(--niv-text-dim); padding-bottom: 12px; }
+  .flow-step-error {
+    display: none; margin-top: 16px; font-size: 14px; color: var(--flow-error);
+    border: 1px solid rgba(229,72,77,.5); background: rgba(229,72,77,.1);
+    border-radius: 12px; padding: 12px 16px;
+  }
+  .flow-step-error.on { display: block; }
+  .flow-continue {
+    display: block; width: 100%; margin-top: 20px;
+    background: var(--niv-accent); border: 1px solid transparent;
+    border-radius: var(--niv-pill); color: #050505;
+    font: 600 15.5px 'Inter', system-ui, sans-serif;
+    padding: 12px 20px; cursor: pointer;
+  }
+  .flow-continue:hover { filter: brightness(1.12); }
+  .flow-why-panel {
+    background: var(--niv-surface); border: 1px solid var(--niv-border);
+    border-radius: var(--niv-radius); padding: 24px;
+  }
+  .flow-why-panel h3 { font-size: 17px; margin: 0 0 8px; }
+  .flow-why-panel p { font-size: 14px; color: var(--niv-text-dim); line-height: 1.6; margin: 0; }
+  @media (max-width: 900px) { .flow-dims-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+  @media (max-width: 600px) {
+    .flow-dim-row { flex-direction: column; align-items: stretch; gap: 12px; }
+    .flow-x { display: none; }
+    .flow-frac { width: 96px; }
+  }
+
+  .flow-step1-continue { margin-top: var(--niv-inset); }
+  .flow-stub {
+    display: none; margin-top: var(--niv-inset);
+    background: var(--niv-surface); border: 1px dashed var(--niv-border);
+    border-radius: var(--niv-radius); padding: 20px 24px;
+    font-size: 14px; color: var(--niv-text-dim); line-height: 1.55;
+  }
+  .flow-stub.on { display: block; }
+  .flow-stub strong { color: var(--niv-text); }
+
+  /* ---------- gate view ---------- */
+  .flow-gate {
+    display: none; flex: 1; align-items: center; justify-content: center; min-height: 0;
+  }
+  .flow-gate.on { display: flex; }
+  .flow-gate-card {
+    max-width: 520px; width: 100%;
+    background: var(--niv-surface); border: 1px solid var(--niv-border);
+    border-radius: var(--niv-radius); padding: 32px; text-align: center;
+  }
+  .flow-gate-card h1 { font-size: 23px; margin: 0 0 12px; }
+  .flow-gate-card p { color: var(--niv-text-dim); font-size: 15px; line-height: 1.6; margin: 0 0 20px; }
+
+  /* ---------- exit guard dialog ---------- */
+  .flow-guard {
+    position: fixed; inset: 0; z-index: 100; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,.55); padding: 20px;
+  }
+  .flow-guard.open { display: flex; }
+  .flow-guard-card {
+    width: 100%; max-width: 360px;
+    background: var(--niv-surface); border: 1px solid var(--niv-border);
+    border-radius: var(--niv-radius); padding: 24px 24px; text-align: center;
+  }
+  .flow-guard-card p { font-size: 16px; line-height: 1.5; margin: 0 0 20px; }
+  .flow-guard-go {
+    display: block; width: 100%; border: none; border-radius: var(--niv-pill);
+    background: var(--flow-salmon); color: #1c1210;
+    font: 600 15.5px 'Inter', system-ui, sans-serif;
+    padding: 12px 20px; cursor: pointer; margin-bottom: 12px;
+  }
+  .flow-guard-cancel {
+    display: block; width: 100%; background: transparent;
+    border: 1px solid var(--niv-border); border-radius: var(--niv-pill);
+    color: var(--niv-text); font: 600 15.5px 'Inter', system-ui, sans-serif;
+    padding: 12px 20px; cursor: pointer;
+  }
+  .flow-guard-cancel:hover { background: var(--niv-surface-2); }
+
+  .flow-loading { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--niv-text-dim); font-size: 15px; }
+
+  @media (max-width: 900px) {
+    body { overflow: auto; height: auto; }
+    .flow-shell { flex-direction: column; height: auto; padding: 16px; gap: 16px; }
+    /* Compact rail: a slim header, not a full card above the form. */
+    .flow-rail { width: 100%; padding: 16px 16px; }
+    .flow-brand { font-size: 22px; margin-bottom: 4px; }
+    .flow-context { font-size: 13px; margin-bottom: 8px; }
+    .flow-progress-row { margin-bottom: 8px; }
+    .flow-sections { flex-direction: row; flex-wrap: wrap; }
+    .flow-section { flex: 1 1 140px; width: auto; }
+    .flow-hint { flex-basis: 100%; }
+    .flow-rail-spacer { display: none; }
+    .flow-user { margin-top: 8px; }
+    .flow-main { gap: 16px; }
+    /* The form comes first on mobile; the graph moves below it. */
+    .flow-step { order: 1; }
+    .flow-graph-panel { order: 2; min-height: 260px; flex: none; height: 280px; }
+    .flow-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .flow-cards > * { min-width: 0; }
+    .flow-stub { margin-top: 16px; }
+    /* Primary action stays reachable: fixed bottom bar on mobile.
+       The clearance system lives on the step CONTAINER (.flow-main),
+       not on individual steps, so every step's last row or card —
+       present and future — clears the bar at end of scroll:
+       clearance = bar gap + measured bar height + breathing room. */
+    :root {
+      --flow-bar-h: 50px; /* measured rendered height of the mobile bar */
+      --flow-bar-gap: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .flow-continue {
+      position: fixed; left: 14px; right: 14px; bottom: var(--flow-bar-gap); z-index: 30;
+      width: auto; margin-top: 0;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+    }
+    .flow-main { padding-bottom: calc(var(--flow-bar-gap) + var(--flow-bar-h) + 18px); }
+  }
+
+  /* ---- Liquid Glass (Oct 2026 pass) ----
+     Same material as the login surface: one functional glass layer
+     floating over content, monochrome so the content stays in focus.
+     This is a working screen, so the mountain sits deeper here:
+     dimmed hard under a scrim, glass only on the rail and the step
+     cards, readings and form fields keep their own opaque fills.
+     Presentational only. */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: url('./assets/mountains-oeschinensee.jpg');
+    background-size: cover; background-position: center 25%;
+    filter: grayscale(1) contrast(1.05) brightness(.5);
+    opacity: .5;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(5,5,5,.62), rgba(5,5,5,.82));
+  }
+  /* Attribution for the backdrop photo (CC BY-SA requires it; the login
+     surface carries the same credit, added here 2026-10-28). */
+  .photo-credit {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 2; font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    letter-spacing: .14em; color: rgba(255,255,255,.45); white-space: nowrap;
+  }
+  .photo-credit a { color: rgba(255,255,255,.62); text-decoration: none; }
+  .photo-credit a:hover { color: #fff; }
+  @media (max-width: 640px) { .photo-credit { display: none; } }
+  .flow-shell { position: relative; z-index: 1; }
+  .flow-rail, .flow-card {
+    background: linear-gradient(150deg, rgba(255,255,255,.085), rgba(255,255,255,.03) 55%, rgba(255,255,255,.05));
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border-color: rgba(255,255,255,.20);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 18px 40px rgba(0,0,0,.42);
+  }
+  @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+    .flow-rail, .flow-card { background: var(--niv-surface); }
+  }
+  /* Landmarks translation: content scrolls underneath glass chrome.
+     On mobile the primary action is a fixed bottom bar; giving it
+     the same glass turns it into a sheet floating over the scrolling
+     form instead of a solid block ending it. */
+  @media (max-width: 900px) {
+    /* backdrop-filter makes .flow-card the containing block for
+       fixed-position descendants, which trapped the mobile action
+       bar inside the dims card (it floated over the card's last rows
+       instead of pinning to the viewport). Mobile cards keep the
+       glass gradient, border and shadow but drop the blur, so the
+       fixed bar pins to the viewport on every step. The rail keeps
+       its blur: it has no fixed descendants. This rule must stay
+       after the glass assignment above to win the cascade. */
+    .flow-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .flow-continue {
+      color: #fff;
+      background: linear-gradient(150deg, rgba(255,255,255,.13), rgba(255,255,255,.05));
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid rgba(255,255,255,.22);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 28px rgba(0,0,0,.45);
+    }
+    @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+      .flow-continue { background: var(--niv-surface); }
+    }
+  }
+
+  /* ---- MOTION SYSTEM (Oct 2026, "zero jump-cuts") ----
+     Tokens and keyframes come from niv-dark.css (loaded by this
+     page). Step swaps are display toggles in existing code; the
+     fade restarts on each none -> block flip. OPACITY ONLY on
+     the step containers: a transform here would become the
+     containing block for the fixed mobile action bar (the exact
+     trap the glass pass documented above) and make it jump. */
+  .flow-step { animation: niv-mo-fade var(--niv-mo-view) var(--niv-mo-ease); }
+  .flow-shell { animation: niv-mo-fade var(--niv-mo-view) var(--niv-mo-ease); }
+  .flow-progress-fill { transition: width var(--niv-mo-view) var(--niv-mo-ease); }
+  .flow-section {
+    transition: background-color var(--niv-mo-micro) var(--niv-mo-ease),
+                border-color var(--niv-mo-micro) var(--niv-mo-ease);
+  }
+  .flow-ring { transition: border-color var(--niv-mo-micro) var(--niv-mo-ease); }
+  .flow-continue {
+    transition: filter var(--niv-mo-micro) var(--niv-mo-ease),
+                transform var(--niv-mo-micro) var(--niv-mo-ease);
+  }
+  .flow-continue:active { transform: scale(.99); }
+  .flow-step-error.on { animation: niv-mo-fade var(--niv-mo-view) var(--niv-mo-ease); }
+  .flow-card input, .flow-card select, .flow-card textarea {
+    transition: border-color var(--niv-mo-micro) var(--niv-mo-ease),
+                box-shadow var(--niv-mo-micro) var(--niv-mo-ease);
+  }
+
+  /* ---- offsets group in the rail (Oct 29 2026, flow completion) ----
+     The Offsets parent entry carries a dotted marker (Giulia's
+     boards); its four substeps indent under it, tied to the parent
+     by a tree line. Ring state colors stay the shared tokens; only
+     the parent ring's resting border style is dotted. */
+  .flow-ring-group { border-style: dotted; }
+  .flow-ring-group[data-state="done"], .flow-ring-group[data-state="error"] { border-style: solid; }
+  .flow-ring-group[data-state="ongoing-section"] { border-style: dashed; }
+  .flow-subsections {
+    margin: 2px 0 2px 20px; padding-left: 16px;
+    border-left: 2px solid var(--niv-border-soft);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .flow-subsections .flow-section { font-size: 14px; padding: 8px 12px; }
+  .flow-subsections .flow-ring { width: 18px; height: 18px; border-width: 2.5px; }
+  @media (max-width: 900px) {
+    .flow-subsections { flex-basis: 100%; margin-left: 8px; }
+  }
+
+  /* ---- final summary in the rail ----
+     On the last step the step list is replaced by the summary:
+     group labels, then one tappable row per detail (rows navigate
+     back to the step that owns the detail). */
+  .flow-summary-nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+  .flow-summary-nav[hidden] { display: none; }
+  .flow-summary-title { font-size: 16px; font-weight: 700; margin: 2px 2px 8px; }
+  .flow-summary-group {
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--niv-text-dim); margin: 12px 2px 2px;
+  }
+  .flow-summary-group:first-of-type { margin-top: 2px; }
+  .flow-sum-row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    width: 100%; background: transparent; border: 1px solid transparent; border-radius: 10px;
+    color: var(--niv-text); font: 500 14.5px 'Inter', system-ui, sans-serif;
+    text-align: left; padding: 8px 12px; cursor: pointer;
+  }
+  .flow-sum-row:hover { background: var(--niv-surface-2); }
+  .flow-sum-row .k { color: var(--niv-text-dim); flex: none; }
+  .flow-sum-row .v { font-weight: 600; text-align: right; word-break: break-word; }
+  .flow-sum-loc { display: flex; align-items: stretch; gap: 8px; }
+  .flow-sum-loc .flow-sum-row { flex: 1; min-width: 0; }
+  .flow-maps-btn {
+    flex: none; align-self: center;
+    border: 1px solid var(--niv-border); border-radius: var(--niv-pill);
+    color: var(--niv-text); font: 600 12.5px 'Inter', system-ui, sans-serif;
+    padding: 8px 12px; text-decoration: none; white-space: nowrap;
+  }
+  .flow-maps-btn:hover { background: var(--niv-surface-2); }
+  .flow-summary-note { font-size: 13px; color: var(--niv-text-dim); margin: 12px 2px 0; line-height: 1.5; }
+
+  /* ---- photo step ---- */
+  .flow-photo-preview {
+    display: block; width: 100%; max-height: 320px; object-fit: contain;
+    border-radius: 12px; border: 1px solid var(--niv-border-soft);
+    background: var(--niv-surface-2); margin-bottom: 16px;
+  }
+  .flow-photo-status { font-size: 14px; color: var(--niv-text-dim); min-height: 18px; text-align: center; margin: 12px 0 2px; }
+  .flow-photo-status.err { color: var(--flow-error); }
+  .flow-photo-sure { margin-top: 8px; }
+
+  /* ---- send / saved ---- */
+  .flow-send { margin-top: 0; font-size: 16px; padding: 16px 20px; }
+  .flow-send[disabled] { opacity: .6; cursor: default; }
+  .flow-saved-actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  .flow-saved-actions button {
+    flex: 1; min-width: 140px;
+    background: transparent; border: 1px solid var(--niv-border); border-radius: var(--niv-pill);
+    color: var(--niv-text); font: 600 14.5px 'Inter', system-ui, sans-serif;
+    padding: 12px 16px; cursor: pointer;
+  }
+  .flow-saved-actions button:hover { background: var(--niv-surface-2); }
+  /* Graph-first entry: on the direct screen the graph is the main surface,
+     bigger than the rest, and the card below is only a short helper. */
+  body.flow-graph-main .flow-graph-panel { flex: none; height: min(64svh, 620px); min-height: 380px; }
+  body.flow-graph-main .flow-dims-card .flow-direct-summary { margin-top: 8px; }
+  body.flow-gedit-open #flow-direct-continue { visibility: hidden; }
+  .flow-gedit {
+    position: absolute; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+    min-width: 230px; max-width: calc(100% - 12px); box-sizing: border-box; padding: 12px; border-radius: 14px;
+    background: var(--niv-surface); border: 1px solid var(--niv-border);
+    box-shadow: 0 12px 32px rgba(0,0,0,.5);
+  }
+  .flow-gedit-f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--niv-text-dim); }
+  .flow-gedit-row { display: flex; gap: 8px; }
+  .flow-gedit-row .flow-whole { flex: 1 1 90px; min-width: 0; }
+  .flow-gedit-row .flow-frac { flex: 0 0 80px; min-width: 0; }
+  .flow-gedit-done {
+    border: 1px solid var(--niv-border); background: var(--niv-surface-2); color: var(--niv-text);
+    border-radius: var(--niv-pill); padding: 8px 14px; font: 600 13px 'Inter', system-ui, sans-serif; cursor: pointer;
+  }
+  @media (max-width: 900px) {
+    body.flow-graph-main .flow-graph-panel { order: 1; height: 480px; min-height: 480px; }
+    body.flow-graph-main .flow-step { order: 2; }
+    body.flow-graph-main .flow-sections { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 6px; max-height: 52px; }
+    body.flow-graph-main .flow-section { flex: 0 0 auto; width: auto; white-space: nowrap; padding: 8px 12px; }
+    body.flow-graph-main .flow-subsections { display: contents; }
+    body.flow-graph-main .flow-user, body.flow-graph-main .flow-context { display: none; }
+  }
+</style>
+<link rel="stylesheet" href="niv-minimal.css?v=1">
+</head>
+<body data-envmark-interstitial>
+<div class="photo-credit">Foto: <a href="https://commons.wikimedia.org/wiki/File:20190725_Oeschinensee-Panorama,_Kandersteg_(06540-42_stitch).jpg" target="_blank" rel="noopener noreferrer">© Günter Seggebäing, Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></div>
+<div class="flow-shell" id="flow-shell" style="display:none">
+
+  <!-- ======== left rail ======== -->
+  <aside class="flow-rail" aria-label="Nivelato">
+    <div class="flow-watermark" id="flow-watermark"></div>
+    <h1 class="flow-brand">Nivelato</h1>
+    <div class="flow-context">
+      <div id="flow-ctx-customer"><span class="dim" data-s="noCustomer">Sin cliente todavía</span></div>
+      <div id="flow-ctx-project"><span class="dim" data-s="noProject">Sin proyecto todavía</span></div>
+    </div>
+
+    <div class="flow-progress-row">
+      <div class="flow-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="flow-progress">
+        <div class="flow-progress-fill" id="flow-progress-fill"></div>
+        <div class="flow-progress-dot"></div>
+      </div>
+      <div class="flow-progress-label" id="flow-progress-label">0% done</div>
+    </div>
+
+    <nav class="flow-sections niv-scroll" id="flow-sections" aria-label="Secciones" data-s-aria="ariaSections">
+      <button type="button" class="flow-section active" id="flow-sec-1">
+        <span class="flow-ring" data-state="ongoing" id="flow-ring-1"></span>
+        <span data-s="sectionDetails">Datos del cliente y el proyecto</span>
+      </button>
+      <button type="button" class="flow-section" id="flow-sec-2">
+        <span class="flow-ring" data-state="todo" id="flow-ring-2"></span>
+        <span data-s="sectionDimensions">Dimensiones base</span>
+      </button>
+      <button type="button" class="flow-section" id="flow-sec-off">
+        <span class="flow-ring flow-ring-group" data-state="todo" id="flow-ring-off"></span>
+        <span data-s="sectionOffsets">Desniveles</span>
+      </button>
+      <div class="flow-subsections">
+        <button type="button" class="flow-section" id="flow-sec-offL">
+          <span class="flow-ring" data-state="todo" id="flow-ring-offL"></span>
+          <span data-s="secOffL">Desnivel izquierdo</span>
+        </button>
+        <button type="button" class="flow-section" id="flow-sec-offR">
+          <span class="flow-ring" data-state="todo" id="flow-ring-offR"></span>
+          <span data-s="secOffR">Desnivel derecho</span>
+        </button>
+        <button type="button" class="flow-section" id="flow-sec-offT">
+          <span class="flow-ring" data-state="todo" id="flow-ring-offT"></span>
+          <span data-s="secOffT">Desnivel superior</span>
+        </button>
+        <button type="button" class="flow-section" id="flow-sec-offB">
+          <span class="flow-ring" data-state="todo" id="flow-ring-offB"></span>
+          <span data-s="secOffB">Desnivel inferior</span>
+        </button>
+      </div>
+      <button type="button" class="flow-section" id="flow-sec-photo">
+        <span class="flow-ring" data-state="todo" id="flow-ring-photo"></span>
+        <span data-s="sectionPhoto">Foto del área</span>
+      </button>
+      <div class="flow-hint" id="flow-hint"></div>
+    </nav>
+
+    <div class="flow-summary-nav niv-scroll" id="flow-summary-nav" hidden aria-label="Resumen final" data-s-aria="ariaSummary">
+      <div class="flow-summary-title" data-s="sumTitle">Resumen final</div>
+      <div class="flow-summary-group" data-s="sumBase">Base</div>
+      <button type="button" class="flow-sum-row" data-goto="dims"><span class="k" data-s="widthLabel">Ancho</span><span class="v" id="flow-sum-w">---</span></button>
+      <button type="button" class="flow-sum-row" data-goto="dims"><span class="k" data-s="heightLabel">Alto</span><span class="v" id="flow-sum-h">---</span></button>
+      <div class="flow-summary-group" data-s="sectionOffsets">Desniveles</div>
+      <button type="button" class="flow-sum-row" data-goto="offL"><span class="k" data-s="pairLeft">Izquierda</span><span class="v" id="flow-sum-offL">---</span></button>
+      <button type="button" class="flow-sum-row" data-goto="offR"><span class="k" data-s="pairRight">Derecha</span><span class="v" id="flow-sum-offR">---</span></button>
+      <button type="button" class="flow-sum-row" data-goto="offT"><span class="k" data-s="pairTop">Arriba</span><span class="v" id="flow-sum-offT">---</span></button>
+      <button type="button" class="flow-sum-row" data-goto="offB"><span class="k" data-s="pairBottom">Abajo</span><span class="v" id="flow-sum-offB">---</span></button>
+      <div class="flow-summary-group" data-s="sumCustomer">Cliente</div>
+      <button type="button" class="flow-sum-row" data-goto="details"><span class="k" data-s="sumName">Nombre</span><span class="v" id="flow-sum-cust">---</span></button>
+      <button type="button" class="flow-sum-row" data-goto="details"><span class="k" data-s="sumProject">Proyecto</span><span class="v" id="flow-sum-proj">---</span></button>
+      <button type="button" class="flow-sum-row" data-goto="details"><span class="k" data-s="sumArea">Área</span><span class="v" id="flow-sum-area">---</span></button>
+      <div class="flow-sum-loc">
+        <button type="button" class="flow-sum-row" data-goto="details"><span class="k" data-s="sumLocation">Ubicación</span><span class="v" id="flow-sum-loc">---</span></button>
+        <a class="flow-maps-btn" id="flow-sum-maps" href="#" target="_blank" rel="noopener" data-s="sumViewMaps" style="display:none">Ver en Maps</a>
+      </div>
+      <div class="flow-summary-note" data-s="sumClickNote">Toca cada detalle para ir a su paso.</div>
+    </div>
+
+    <div class="flow-rail-spacer"></div>
+
+    <div id="flow-env-cards" aria-live="polite"></div>
+    <div class="flow-plan-card" id="flow-plan-card" aria-live="polite"></div>
+
+    <div class="flow-user">
+      <div class="flow-menu" id="flow-menu">
+        <button type="button" id="flow-menu-dashboard" data-s="menuDashboard">Panel</button>
+        <button type="button" id="flow-menu-settings" data-s="menuSettings">Ajustes</button>
+      </div>
+      <button type="button" class="flow-chip" id="flow-chip" aria-haspopup="true" aria-expanded="false">
+        <span class="flow-avatar" id="flow-avatar">?</span>
+        <span class="flow-chip-meta">
+          <span class="flow-chip-name" id="flow-user-name">...</span>
+          <span class="flow-chip-email" id="flow-user-email"></span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ======== main column ======== -->
+  <main class="flow-main" id="flow-main">
+    <section class="flow-graph-panel" aria-label="Graph" data-s-aria="ariaGraph">
+      <span class="flow-graph-tag" data-s="graph">Gráfica</span>
+      <canvas id="flow-graph-canvas"></canvas>
+    </section>
+
+    <div id="flow-step1" class="flow-step">
+      <div class="flow-cards">
+        <section class="flow-card" aria-label="Who" data-s-aria="ariaWho">
+          <h2 data-s="whoTitle">¿Para quién es?</h2>
+          <button type="button" class="flow-opt" data-who="individual" data-s="optIndividual">Cliente (individual)</button>
+          <button type="button" class="flow-opt" data-who="company-new" data-s="optNew">Empresa o proyecto (nuevo)</button>
+          <button type="button" class="flow-opt" data-who="company-existing" data-s="optExisting">Empresa o proyecto (existente)</button>
+          <div class="flow-projects" id="flow-projects"></div>
+          <div class="flow-why">
+            <h3 data-s="whyTitle">¿Por qué esto?</h3>
+            <p data-s="whoWhy">Para que cada medida pertenezca al cliente y proyecto correctos desde el primer paso.</p>
+          </div>
+        </section>
+
+        <section class="flow-card" aria-label="Where" data-s-aria="ariaWhere">
+          <h2 data-s="whereTitle">¿Dónde es?</h2>
+          <input type="text" class="flow-loc-input" id="flow-area" data-s-ph="areaPh" placeholder="Área (ej.: Baño 1)" autocomplete="off" aria-label="Área" data-s-aria="ariaArea" />
+          <input type="text" class="flow-loc-input" id="flow-location" data-s-ph="locationPh" placeholder="Ubicación" autocomplete="off" aria-label="Ubicación" data-s-aria="ariaLocation" />
+          <button type="button" class="flow-opt" id="flow-geo" data-s="usePrecise">Usar mi ubicación precisa</button>
+          <div class="flow-geo-status" id="flow-geo-status"></div>
+          <div class="flow-why">
+            <h3 data-s="whyTitle2">¿Por qué esto?</h3>
+            <p data-s="whereWhy">La ubicación ancla la medida al lugar donde va la pieza.</p>
+          </div>
+        </section>
+      </div>
+
+      <button type="button" class="flow-continue flow-step1-continue" id="flow-step1-continue" data-s="continueBtn">Continuar</button>
+      <div class="flow-stub" id="flow-next-stub"></div>
+    </div>
+
+    <div id="flow-step2" class="flow-step" style="display:none">
+      <div class="flow-dims-wrap">
+        <section class="flow-card flow-dims-card" aria-label="Base dimensions" data-s-aria="ariaDims">
+          <h2 data-s="dimsTitle">Saca tu cinta métrica. ¿Cuáles son las dimensiones base del área?</h2>
+          <div class="flow-dims-unit" data-s="dimsUnit">(pulgadas)</div>
+          <div class="flow-dim-row">
+            <div class="flow-dim-group">
+              <label for="flow-w-whole" data-s="widthLabel">Ancho</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-w-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-w-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+            <div class="flow-x" aria-hidden="true">x</div>
+            <div class="flow-dim-group">
+              <label for="flow-h-whole" data-s="heightLabel">Alto</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-h-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-h-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step-error" id="flow-dims-error" role="alert"></div>
+          <button type="button" class="flow-continue" id="flow-dims-continue" data-s="continueBtn">Continuar</button>
+          <button type="button" class="flow-opt" id="flow-direct-open" data-s="directOpen" style="margin-top:12px">Ya tengo las lecturas: ingresarlas todas en una pantalla</button>
+        </section>
+        <aside class="flow-why-panel" aria-label="Why" data-s-aria="ariaWhy">
+          <h3 data-s="whyTitle3">¿Por qué esto?</h3>
+          <p data-s="dimsWhy">Esto nos permite medir los desniveles de la pieza dándonos una referencia con la que trabajar.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="flow-step-direct" class="flow-step" style="display:none">
+      <div class="flow-dims-wrap">
+        <section class="flow-card flow-dims-card" aria-label="Direct entry" id="flow-direct-card">
+          <h2 data-s="directTitle">Ingresa todas las lecturas</h2>
+          <div class="flow-dims-unit" data-s="dimsUnit">(pulgadas)</div>
+          <p class="flow-dims-unit" data-s="directIntro" style="margin-top:0"></p>
+          <div id="flow-direct-rows" class="flow-direct-summary"></div>
+          <div class="flow-step-error" id="flow-direct-error" role="alert"></div>
+          <button type="button" class="flow-continue" id="flow-direct-continue" data-s="directContinue">Continuar a la foto</button>
+          <button type="button" class="flow-opt" id="flow-direct-guided" data-s="directGuided" style="margin-top:12px">Prefiero que me guíen paso a paso</button>
+        </section>
+        <aside class="flow-why-panel" aria-label="Why" data-s-aria="ariaWhy">
+          <h3 data-s="whyTitle3">¿Por qué esto?</h3>
+          <p data-s="directWhy"></p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="flow-step-offL" class="flow-step" style="display:none">
+      <div class="flow-dims-wrap">
+        <section class="flow-card flow-dims-card" aria-label="Left offset" data-s-aria="ariaOffL">
+          <h2 data-s="offLTitle">Saca tu láser. Mide desde la pared izquierda hasta tu láser.</h2>
+          <div class="flow-dims-unit" data-s="dimsUnit">(pulgadas)</div>
+          <div class="flow-dim-row">
+            <div class="flow-dim-group">
+              <label for="flow-offL-a-whole" data-s="pairBottom">Abajo</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offL-a-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offL-a-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+            <div class="flow-dim-group">
+              <label for="flow-offL-b-whole" data-s="pairTop">Arriba</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offL-b-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offL-b-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step-error" id="flow-offL-error" role="alert"></div>
+          <button type="button" class="flow-continue" id="flow-offL-continue" data-s="continueBtn">Continuar</button>
+        </section>
+        <aside class="flow-why-panel" aria-label="Stuck" data-s-aria="ariaStuck">
+          <h3 data-s="stuckTitle">¿Atascado aquí?</h3>
+          <p data-s="offLStuck">Simplemente coloca tu láser en algún punto a la izquierda sobre el piso y mide desde ahí.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="flow-step-offR" class="flow-step" style="display:none">
+      <div class="flow-dims-wrap">
+        <section class="flow-card flow-dims-card" aria-label="Right offset" data-s-aria="ariaOffR">
+          <h2 data-s="offRTitle">Saca tu láser. Mide desde la pared derecha hasta tu láser.</h2>
+          <div class="flow-dims-unit" data-s="dimsUnit">(pulgadas)</div>
+          <div class="flow-dim-row">
+            <div class="flow-dim-group">
+              <label for="flow-offR-a-whole" data-s="pairBottom">Abajo</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offR-a-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offR-a-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+            <div class="flow-dim-group">
+              <label for="flow-offR-b-whole" data-s="pairTop">Arriba</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offR-b-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offR-b-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step-error" id="flow-offR-error" role="alert"></div>
+          <button type="button" class="flow-continue" id="flow-offR-continue" data-s="continueBtn">Continuar</button>
+        </section>
+        <aside class="flow-why-panel" aria-label="Stuck" data-s-aria="ariaStuck">
+          <h3 data-s="stuckTitle">¿Atascado aquí?</h3>
+          <p data-s="offRStuck">Simplemente coloca tu láser en algún punto a la derecha sobre el piso y mide desde ahí.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="flow-step-offT" class="flow-step" style="display:none">
+      <div class="flow-dims-wrap">
+        <section class="flow-card flow-dims-card" aria-label="Top offset" data-s-aria="ariaOffT">
+          <h2 data-s="offTTitle">Pon tu láser en cualquier pared. Mide desde el techo hasta tu láser.</h2>
+          <div class="flow-dims-unit" data-s="dimsUnit">(pulgadas)</div>
+          <div class="flow-dim-row">
+            <div class="flow-dim-group">
+              <label for="flow-offT-a-whole" data-s="pairLeft">Izquierda</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offT-a-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offT-a-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+            <div class="flow-dim-group">
+              <label for="flow-offT-b-whole" data-s="pairRight">Derecha</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offT-b-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offT-b-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step-error" id="flow-offT-error" role="alert"></div>
+          <button type="button" class="flow-continue" id="flow-offT-continue" data-s="continueBtn">Continuar</button>
+        </section>
+        <aside class="flow-why-panel" aria-label="Stuck" data-s-aria="ariaStuck">
+          <h3 data-s="stuckTitle">¿Atascado aquí?</h3>
+          <p data-s="offWallStuck">Simplemente coloca tu láser en algún punto de cualquier pared y mide desde ahí.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="flow-step-offB" class="flow-step" style="display:none">
+      <div class="flow-dims-wrap">
+        <section class="flow-card flow-dims-card" aria-label="Bottom offset" data-s-aria="ariaOffB">
+          <h2 data-s="offBTitle">Pon tu láser en cualquier pared. Mide desde el piso hasta tu láser.</h2>
+          <div class="flow-dims-unit" data-s="dimsUnit">(pulgadas)</div>
+          <div class="flow-dim-row">
+            <div class="flow-dim-group">
+              <label for="flow-offB-a-whole" data-s="pairLeft">Izquierda</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offB-a-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offB-a-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+            <div class="flow-dim-group">
+              <label for="flow-offB-b-whole" data-s="pairRight">Derecha</label>
+              <div class="flow-dim-pair">
+                <input type="number" class="flow-whole" id="flow-offB-b-whole" min="0" step="1" inputmode="numeric" data-s-ph="wholePh" placeholder="Entero" />
+                <select class="flow-frac" id="flow-offB-b-frac" aria-label="Fracción de pulgada" data-s-aria="ariaFraction"></select>
+              </div>
+            </div>
+          </div>
+          <div class="flow-step-error" id="flow-offB-error" role="alert"></div>
+          <button type="button" class="flow-continue" id="flow-offB-continue" data-s="continueBtn">Continuar</button>
+        </section>
+        <aside class="flow-why-panel" aria-label="Stuck" data-s-aria="ariaStuck">
+          <h3 data-s="stuckTitle">¿Atascado aquí?</h3>
+          <p data-s="offWallStuck">Simplemente coloca tu láser en algún punto de cualquier pared y mide desde ahí.</p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="flow-step-photo" class="flow-step" style="display:none">
+      <section class="flow-card" aria-label="Photo of area" data-s-aria="ariaPhoto">
+        <h2 data-s="photoTitle">¿Quieres tomar una foto del área para finalizar?</h2>
+        <img id="flow-photo-preview" class="flow-photo-preview" alt="" style="display:none" />
+        <button type="button" class="flow-continue flow-photo-sure" id="flow-photo-sure" data-s="photoSure">Sí, agregar foto</button>
+        <button type="button" class="flow-opt" id="flow-photo-skip" data-s="photoSkip" style="margin-top:12px">Saltar</button>
+        <input type="file" id="flow-photo-input" accept="image/*" hidden />
+        <div class="flow-photo-status" id="flow-photo-status"></div>
+        <button type="button" class="flow-continue" id="flow-photo-continue" data-s="continueBtn" style="display:none">Continuar</button>
+      </section>
+    </div>
+
+    <div id="flow-step-summary" class="flow-step" style="display:none">
+      <div class="flow-step-error" id="flow-save-error" role="alert" style="margin:0 0 16px"></div>
+      <button type="button" class="flow-continue flow-send" id="flow-send" data-s="sendBtn">Enviar medida</button>
+      <div class="flow-stub" id="flow-saved-panel">
+        <strong data-s="savedTitle">Medida guardada.</strong> <span data-s="savedText">Ya aparece en el panel como cualquier otra medida.</span>
+        <div class="flow-saved-actions">
+          <button type="button" id="flow-saved-dashboard" data-s="menuDashboard">Panel</button>
+          <button type="button" id="flow-saved-new" data-s="newMeasurementBtn">Nueva medida</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ======== gate (signed out) ======== -->
+  <div class="flow-gate" id="flow-gate">
+    <div class="flow-gate-card">
+      <h1 id="flow-gate-title">Inicia sesión para continuar</h1>
+      <p id="flow-gate-text">El flujo de medidas necesita tu cuenta de Nivelato.</p>
+      <a class="niv-btn-pill niv-btn-primary" href="/nivelato-staging/login.html" id="flow-gate-btn">Iniciar sesión</a>
+    </div>
+  </div>
+</div>
+
+<div class="flow-loading" id="flow-loading">Cargando...</div>
+<script>
+/* Pre-boot localization: the module below loads behind Firebase imports,
+   so localize the loader, html lang, and title from the same cookie /
+   localStorage chain the module uses, before it arrives. */
+(function () {
+  try {
+    var ck = (document.cookie.match(/(?:^|; )nivelato-login-lang=(es|en)/) || [])[1];
+    var ls = window.localStorage.getItem('nivelato-login-lang');
+    var lang = (ck === 'es' || ck === 'en') ? ck : ((ls === 'es' || ls === 'en') ? ls : 'es');
+    document.documentElement.lang = lang;
+    if (lang === 'en') {
+      document.title = 'Nivelato - New measurement';
+      var l = document.getElementById('flow-loading');
+      if (l) l.textContent = 'Loading...';
+    }
+  } catch (e) { /* defaults stay Spanish, the app default */ }
+})();
+</script>
+
+<!-- ======== exit guard ======== -->
+<div class="flow-guard" id="flow-guard" role="alertdialog" aria-modal="true">
+  <div class="flow-guard-card">
+    <p id="flow-guard-text">Tienes una medición en curso que <strong>será descartada</strong>. ¿Ir al panel?</p>
+    <button type="button" class="flow-guard-go" id="flow-guard-go" data-s="goAnyway">Ir de todos modos</button>
+    <button type="button" class="flow-guard-cancel" id="flow-guard-cancel" data-s="cancel">Cancelar</button>
+  </div>
+</div>
+
+<script src="/nivelato-staging/niv-settings.js"></script>
+<script src="/nivelato-staging/niv-envmark.js"></script>
+<script src="/nivelato-staging/niv-brandmark.js"></script>
+<script src="/nivelato-staging/adhd.js"></script>
+<script type="module">
+import { auth, db, storage } from '/firebase-config.js';
+import { onAuthStateChanged, getIdToken } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js';
+import { getDoc, getDocs, doc, collection, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-storage.js';
+import { resolveLang } from '/niv-user.js';
+import { ensureFlowClaims } from '/geo.js';
+import { makePermChecker } from '/permissions.js';
+
+/* New measurement flow (Giulia's boards, Oct 12 2026). Since Oct 29
+   2026 this is THE measurement flow: the beta system was killed, all
+   beta content was promoted to main, and the channel gate that used
+   to hide this page from stable orgs is gone. Any signed-in user
+   gets the flow; signed-out visitors get the sign-in gate card.
+   (The legacy wizard in index.html still exists as a separate page;
+   this flow does not depend on it.)
+
+   Host surfaces still exist for Labs' own work:
+     - testing.nivelatolabs.com: the TEST watermark renders, with
+       version + commit read live from app_updates/backend.
+     - debug.nivelatolabs.com / local hosts: dev mode (ids beside
+       context names); demo honors dev=1 for the same.
+   Demo mode (?demo=1, the modules' own convention) skips auth and
+   feeds demo data. */
+
+const STR = {
+  es: {
+    docTitle: 'Nivelato - Nueva medida',
+    noCustomer: 'Sin cliente todavía', noProject: 'Sin proyecto todavía',
+    newCustomer: 'Cliente nuevo', newProject: 'Proyecto nuevo',
+    progressDone: '{n}% listo',
+    sectionDetails: 'Datos del cliente y el proyecto', sectionDimensions: 'Dimensiones base',
+    stateTodo: 'Pendiente', stateOngoing: 'En curso', stateOngoingSection: 'En curso (sección)', stateDone: 'Listo', stateError: 'Error',
+    graph: 'Gráfica',
+    whoTitle: '¿Para quién es?',
+    optIndividual: 'Cliente (individual)', optNew: 'Empresa o proyecto (nuevo)', optExisting: 'Empresa o proyecto (existente)',
+    whyTitle: '¿Por qué esto?', whyTitle2: '¿Por qué esto?',
+    whoWhy: 'Para que cada medida pertenezca al cliente y proyecto correctos desde el primer paso.',
+    pickProject: 'Elige un proyecto', noProjects: 'Todavía no hay proyectos en esta empresa.', loadingProjects: 'Cargando proyectos...',
+    whereTitle: '¿Dónde es?', locationPh: 'Ubicación', areaPh: 'Área (ej.: Baño 1)', usePrecise: 'Usar mi ubicación precisa',
+    whereWhy: 'La ubicación ancla la medida al lugar donde va la pieza.',
+    geoBusy: 'Obteniendo tu ubicación...', geoAdded: 'Ubicación precisa agregada.',
+    geoDenied: 'No se compartió la ubicación. Puedes escribirla en el campo.',
+    geoUnsupported: 'Este dispositivo no puede compartir su ubicación.',
+    nextIndividual: 'Datos completos. Usa Continuar para ir a Dimensiones base.',
+    nextReady: 'Datos completos. Usa Continuar para ir a Dimensiones base.',
+    ariaSections: 'Secciones', ariaGraph: 'Gráfica', ariaWho: 'Para quién es', ariaWhere: 'Dónde es',
+    ariaDims: 'Dimensiones base', ariaWhy: 'Por qué', ariaFraction: 'Fracción de pulgada', ariaLocation: 'Ubicación', ariaArea: 'Área',
+    ctxProjectCustomer: 'Cliente del proyecto seleccionado',
+    step1HintBoth: 'Completa los datos del cliente y el proyecto y agrega una ubicación para continuar.',
+    step1HintWho: 'Elige para quién es para continuar.',
+    step1HintProject: 'Elige un proyecto para continuar.',
+    step1HintLocation: 'Agrega una ubicación para continuar.',
+    dimsErrorWhole: 'Ambas dimensiones necesitan un número entero. Una fracción sola no es suficiente.',
+    dimsErrorMax: 'Ambas dimensiones deben ser de 1000 pulgadas o menos para continuar.',
+    dimsTitle: 'Saca tu cinta métrica. ¿Cuáles son las dimensiones base del área?',
+    dimsUnit: '(pulgadas)', widthLabel: 'Ancho', heightLabel: 'Alto', wholePh: 'Entero',
+    continueBtn: 'Continuar',
+    dimsError: 'Ambas dimensiones necesitan un valor mayor que cero para continuar.',
+    whyTitle3: '¿Por qué esto?',
+    dimsWhy: 'Esto nos permite medir los desniveles de la pieza dándonos una referencia con la que trabajar.',
+    guardHtml: 'Tienes una medición en curso que <strong>será descartada</strong>. ¿Ir al panel?',
+    goAnyway: 'Ir de todos modos', cancel: 'Cancelar',
+    menuDashboard: 'Panel', menuSettings: 'Ajustes',
+    freeTitle: 'Esta es una versión gratuita limitada de Nivelato',
+    freePlan: 'Nivelato (Gratis)',
+    gateSigninTitle: 'Inicia sesión para continuar',
+    gateSigninText: 'El flujo de medidas necesita tu cuenta de Nivelato.',
+    gateSignin: 'Iniciar sesión',
+    loading: 'Cargando...',
+    sectionOffsets: 'Desniveles', sectionPhoto: 'Foto del área',
+    secOffL: 'Desnivel izquierdo', secOffR: 'Desnivel derecho', secOffT: 'Desnivel superior', secOffB: 'Desnivel inferior',
+    ariaOffL: 'Desnivel izquierdo', ariaOffR: 'Desnivel derecho', ariaOffT: 'Desnivel superior', ariaOffB: 'Desnivel inferior',
+    ariaPhoto: 'Foto del área', ariaSummary: 'Resumen final', ariaStuck: 'Atascado',
+    offLTitle: 'Saca tu láser. Mide desde la pared izquierda hasta tu láser.',
+    offRTitle: 'Saca tu láser. Mide desde la pared derecha hasta tu láser.',
+    offTTitle: 'Pon tu láser en cualquier pared. Mide desde el techo hasta tu láser.',
+    offBTitle: 'Pon tu láser en cualquier pared. Mide desde el piso hasta tu láser.',
+    stuckTitle: '¿Atascado aquí?',
+    offLStuck: 'Simplemente coloca tu láser en algún punto a la izquierda sobre el piso y mide desde ahí.',
+    offRStuck: 'Simplemente coloca tu láser en algún punto a la derecha sobre el piso y mide desde ahí.',
+    offWallStuck: 'Simplemente coloca tu láser en algún punto de cualquier pared y mide desde ahí.',
+    pairBottom: 'Abajo', pairTop: 'Arriba', pairLeft: 'Izquierda', pairRight: 'Derecha',
+    directOpen: 'Ya tengo las lecturas: ingresarlas todas en una pantalla',
+    directTitle: 'Escribe sobre la gráfica',
+    directIntro: 'Toca un número en la gráfica y escríbelo ahí mismo: el ancho y alto base, y las lecturas A, B, C y D. El desnivel A a B se calcula solo: B menos A.',
+    chipW: 'Ancho', chipH: 'Alto', editDone: 'Listo',
+    directGuided: 'Prefiero que me guíen paso a paso',
+    directContinue: 'Continuar a la foto',
+    directBase: 'Dimensiones base',
+    directWhy: 'Es lo mismo que el modo guiado, pero con todas las lecturas a la vista. Puedes cambiar de modo cuando quieras y no pierdes lo escrito.',
+    directTo: 'a',
+    offError: 'Ambas lecturas necesitan un número entero para continuar. Cero es válido: significa que no hay desnivel.',
+    offErrorWhole: 'Ambas lecturas necesitan un número entero. Una fracción sola no es suficiente.',
+    offErrorMax: 'Ambas lecturas deben ser de 1000 pulgadas o menos para continuar.',
+    hintDimsFirst: 'Completa las dimensiones base para continuar.',
+    hintPrevOffset: 'Completa el desnivel anterior para continuar.',
+    hintOffsetsFirst: 'Completa los desniveles para continuar.',
+    photoTitle: '¿Quieres tomar una foto del área para finalizar?',
+    photoSure: 'Sí, agregar foto', photoSkip: 'Saltar',
+    photoAdded: 'Foto agregada.', photoSkipped: 'Sin foto. Puedes agregar una si quieres.',
+    photoNeedChoice: 'Elige Sí para agregar una foto, o Saltar para continuar sin foto.',
+    photoReadError: 'No se pudo leer esa foto. Intenta con otra.',
+    sumTitle: 'Resumen final', sumBase: 'Base', sumCustomer: 'Cliente',
+    sumName: 'Nombre', sumProject: 'Proyecto', sumArea: 'Área', sumLocation: 'Ubicación',
+    sumViewMaps: 'Ver en Maps', sumClickNote: 'Toca cada detalle para ir a su paso.',
+    sumNoProject: 'Sin proyecto', sumNoCustomer: 'Cliente nuevo',
+    sendBtn: 'Enviar medida', sendingBtn: 'Enviando...',
+    savedTitle: 'Medida guardada.', savedText: 'Ya aparece en el panel como cualquier otra medida.',
+    newMeasurementBtn: 'Nueva medida',
+    saveErrorTitle: 'No se pudo guardar la medida'
+  },
+  en: {
+    docTitle: 'Nivelato - New measurement',
+    noCustomer: 'No customer yet', noProject: 'No project yet',
+    newCustomer: 'New customer', newProject: 'New project',
+    progressDone: '{n}% done',
+    sectionDetails: 'Customer and project details', sectionDimensions: 'Base dimensions',
+    stateTodo: 'Not done yet', stateOngoing: 'Ongoing', stateOngoingSection: 'Ongoing (section)', stateDone: 'Done', stateError: 'Error',
+    graph: 'Graph',
+    whoTitle: 'Who is this for?',
+    optIndividual: 'Customer (individual)', optNew: 'Company or project (new)', optExisting: 'Company or project (existing)',
+    whyTitle: 'Why do this?', whyTitle2: 'Why do this?',
+    whoWhy: 'So every measurement belongs to the right customer and project from the very first step.',
+    pickProject: 'Choose a project', noProjects: 'No projects yet in this company.', loadingProjects: 'Loading projects...',
+    whereTitle: 'Where is this at?', locationPh: 'Location', areaPh: 'Area (e.g. Bathroom 1)', usePrecise: 'Use my precise location',
+    whereWhy: 'The location anchors the measurement to the place where the piece goes.',
+    geoBusy: 'Getting your location...', geoAdded: 'Precise location added.',
+    geoDenied: 'Location was not shared. You can type it in the field instead.',
+    geoUnsupported: 'This device cannot share its location.',
+    nextIndividual: 'Details complete. Use Continue to go to Base dimensions.',
+    nextReady: 'Details complete. Use Continue to go to Base dimensions.',
+    ariaSections: 'Sections', ariaGraph: 'Graph', ariaWho: 'Who', ariaWhere: 'Where',
+    ariaDims: 'Base dimensions', ariaWhy: 'Why', ariaFraction: 'Fraction of an inch', ariaLocation: 'Location', ariaArea: 'Area',
+    ctxProjectCustomer: 'Customer of the selected project',
+    step1HintBoth: 'Complete the customer and project details and add a location to continue.',
+    step1HintWho: 'Choose who this is for to continue.',
+    step1HintProject: 'Choose a project to continue.',
+    step1HintLocation: 'Add a location to continue.',
+    dimsErrorWhole: 'Both dimensions need a whole number. A fraction on its own is not enough.',
+    dimsErrorMax: 'Both dimensions must be 1000 inches or less to continue.',
+    dimsTitle: 'Get out your measuring tape. What are the base dimensions of the area?',
+    dimsUnit: '(inches)', widthLabel: 'Width', heightLabel: 'Height', wholePh: 'Whole',
+    continueBtn: 'Continue',
+    dimsError: 'Both dimensions need a value greater than zero to continue.',
+    whyTitle3: 'Why do this?',
+    dimsWhy: 'This lets us measure the offsets of the piece by giving us a reference to work with.',
+    guardHtml: 'You have a measurement in progress which will be <strong>discarded</strong>. Go to dashboard?',
+    goAnyway: 'Go anyway', cancel: 'Cancel',
+    menuDashboard: 'Dashboard', menuSettings: 'Settings',
+    freeTitle: 'This is a limited free version of Nivelato',
+    freePlan: 'Nivelato (Free)',
+    gateSigninTitle: 'Sign in to continue',
+    gateSigninText: 'The measurement flow needs your Nivelato account.',
+    gateSignin: 'Sign in',
+    loading: 'Loading...',
+    sectionOffsets: 'Offsets', sectionPhoto: 'Photo of area',
+    secOffL: 'Left offset', secOffR: 'Right offset', secOffT: 'Top offset', secOffB: 'Bottom offset',
+    ariaOffL: 'Left offset', ariaOffR: 'Right offset', ariaOffT: 'Top offset', ariaOffB: 'Bottom offset',
+    ariaPhoto: 'Photo of area', ariaSummary: 'Final summary', ariaStuck: 'Stuck',
+    offLTitle: 'Get out your laser. Measure from the left wall to your laser.',
+    offRTitle: 'Get out your laser. Measure from the right wall to your laser.',
+    offTTitle: 'Put your laser on either wall. Measure from the roof to your laser.',
+    offBTitle: 'Put your laser on either wall. Measure from the floor to your laser.',
+    stuckTitle: 'Stuck here?',
+    offLStuck: 'Simply place your laser somewhere left on the floor, measure from there.',
+    offRStuck: 'Simply place your laser somewhere right on the floor, measure from there.',
+    offWallStuck: 'Simply place your laser somewhere on any wall, measure from there.',
+    pairBottom: 'Bottom', pairTop: 'Top', pairLeft: 'Left', pairRight: 'Right',
+    directOpen: 'I already have the readings: enter them all on one screen',
+    directTitle: 'Type on the graph',
+    directIntro: 'Tap a number on the graph and type it right there: the base width and height, and readings A, B, C and D. The A to B offset is calculated for you: B minus A.',
+    chipW: 'Width', chipH: 'Height', editDone: 'Done',
+    directGuided: 'Guide me step by step instead',
+    directContinue: 'Continue to photo',
+    directBase: 'Base dimensions',
+    directWhy: 'Same as guided mode, with every reading in view. You can switch modes any time and keep what you typed.',
+    directTo: 'to',
+    offError: 'Both readings need a whole number to continue. Zero is valid: it means no offset.',
+    offErrorWhole: 'Both readings need a whole number. A fraction on its own is not enough.',
+    offErrorMax: 'Both readings must be 1000 inches or less to continue.',
+    hintDimsFirst: 'Complete the base dimensions to continue.',
+    hintPrevOffset: 'Complete the previous offset to continue.',
+    hintOffsetsFirst: 'Complete the offsets to continue.',
+    photoTitle: 'Would you like to take a photo of the area to finalize?',
+    photoSure: 'Sure', photoSkip: 'Skip',
+    photoAdded: 'Photo added.', photoSkipped: 'No photo. You can still add one if you want.',
+    photoNeedChoice: 'Choose Sure to add a photo, or Skip to continue without one.',
+    photoReadError: 'That photo could not be read. Try another one.',
+    sumTitle: 'Final summary', sumBase: 'Base', sumCustomer: 'Customer',
+    sumName: 'Name', sumProject: 'Project', sumArea: 'Area', sumLocation: 'Location',
+    sumViewMaps: 'View on Maps', sumClickNote: 'Click on each detail to go to its step',
+    sumNoProject: 'No project', sumNoCustomer: 'New customer',
+    sendBtn: 'Send measurement', sendingBtn: 'Sending...',
+    savedTitle: 'Measurement saved.', savedText: 'It now shows in the dashboard like any other measurement.',
+    newMeasurementBtn: 'New measurement',
+    saveErrorTitle: 'The measurement could not be saved'
+  }
+};
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.get('demo') === '1';
+const HOST = location.hostname;
+const HOST_SURFACE =
+  HOST === 'testing.nivelatolabs.com' ? 'testing' :
+  HOST === 'debug.nivelatolabs.com' ? 'debug' : null;
+const LOCAL_HOST = HOST === 'localhost' || HOST === '127.0.0.1' || HOST === '';
+
+let LANG = 'es';
+try {
+  const ck = (document.cookie.match(/(?:^|; )nivelato-login-lang=(es|en)/) || [])[1];
+  const ls = window.localStorage.getItem('nivelato-login-lang');
+  LANG = (ck === 'es' || ck === 'en') ? ck : ((ls === 'es' || ls === 'en') ? ls : 'es');
+} catch (e) {}
+const S = () => STR[LANG];
+
+/* One offset substep's state: two readings (a and b), each a whole +
+   fraction pair like the base dimensions. committed is the {a, b}
+   totals snapshot from the last valid Continue, same grammar as dims. */
+const freshOffset = () => ({
+  aWhole: '', aFrac: '0', bWhole: '', bFrac: '0',
+  committed: null, error: false, visited: false
+});
+
+const state = {
+  who: null,               // 'individual' | 'company-new' | 'company-existing'
+  project: null,           // { id, name, customer } when an existing project is picked/referred
+  customerName: '',        // only when referred with ?customer=
+  customerId: '',          // stable id: the customers doc id (URL-encoded name) when the
+                           // customer is named; a generated doc id when created in step 1
+  // area: the measurement's display title (free-text label, e.g. "Bathroom 1"); persists to the job doc as `area`
+  area: '',
+  location: '',
+  locationCoords: null,
+  touched: false,          // any interaction, or a referral prefill
+  activeSection: 'details', // 'details' | 'dims' | 'offL' | 'offR' | 'offT' | 'offB' | 'photo' | 'summary'
+  dims: {                  // base dimensions (section 2)
+    wWhole: '', wFrac: '0', hWhole: '', hFrac: '0',
+    committed: null,       // { w, h } totals snapshot from the last valid Continue
+    error: false,
+    visited: false
+  },
+  offsets: { L: freshOffset(), R: freshOffset(), T: freshOffset(), B: freshOffset() },
+  photo: { dataUrl: null, decided: false },
+  saved: false,            // a measurement was sent in this session
+  sending: false,
+  projects: [],            // org projects for the existing picker
+  projectsLoaded: false,
+  user: null,              // { name, email, photoURL }
+  uid: null, orgId: null, userData: null, authUser: null, // boot identity for the save path
+  surface: HOST_SURFACE,
+  planState: null,         // 'free' | 'dev' | null(paid), from niv-brandmark at boot
+  devMode: HOST_SURFACE === 'debug' || LOCAL_HOST || (DEMO && params.get('dev') === '1')
+};
+
+if (DEMO) {
+  state.user = { name: 'Demo User', email: 'demo@nivelato.app', photoURL: '' };
+  state.projects = [
+    { id: 'demo-project-1', name: 'Test project', customer: 'Test customer' },
+    { id: 'fc6efa67b9cd2', name: 'Test project 2', customer: 'Test customer' }
+  ];
+  state.projectsLoaded = true;
+}
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/* ---------- section state machine ---------- */
+function whoValid() {
+  if (state.who === 'individual' || state.who === 'company-new') return true;
+  if (state.who === 'company-existing') return !!state.project;
+  return false;
+}
+function section1Done() { return whoValid() && state.location.trim().length > 0; }
+function section1State() {
+  if (section1Done()) return 'done';
+  if (state.activeSection === 'details') return 'ongoing-section';
+  return 'todo';
+}
+/* Base dimensions: totals are whole + fraction, the same readVal math
+   the wizard uses for hueco-ancho-bot / hueco-alto-izq. */
+function dimsTotals() {
+  const d = state.dims;
+  return {
+    w: (parseFloat(d.wWhole) || 0) + (parseFloat(d.wFrac) || 0),
+    h: (parseFloat(d.hWhole) || 0) + (parseFloat(d.hFrac) || 0)
+  };
+}
+const DIMS_MAX = 1000;
+function dimsValidationError() {
+  const d = state.dims;
+  const pairs = [[d.wWhole, d.wFrac], [d.hWhole, d.hFrac]];
+  for (const [wholeRaw, fracRaw] of pairs) {
+    const wholeStr = String(wholeRaw ?? '').trim();
+    const frac = parseFloat(fracRaw) || 0;
+    if (wholeStr === '') return frac > 0 ? 'dimsErrorWhole' : 'dimsError';
+    const whole = Number(wholeStr);
+    if (!Number.isFinite(whole) || whole < 0) return 'dimsError';
+    if (!Number.isInteger(whole)) return 'dimsErrorWhole';
+    if (whole === 0 && frac > 0) return 'dimsErrorWhole';
+    if (whole + frac <= 0) return 'dimsError';
+    if (whole + frac > DIMS_MAX) return 'dimsErrorMax';
+  }
+  return null;
+}
+function dimsValid() { return dimsValidationError() === null; }
+function section2Done() {
+  const c = state.dims.committed;
+  if (!c) return false;
+  const t = dimsTotals();
+  return t.w > 0 && t.h > 0 && t.w === c.w && t.h === c.h;
+}
+function section2State() {
+  if (state.dims.error) return 'error';
+  if (section2Done()) return 'done';
+  if (state.activeSection === 'dims') return 'ongoing-section';
+  return 'todo';
+}
+
+/* ---------- offsets (sections 3a-3d) ----------
+   Field mapping, the wizard's own (index.html + adhd.js recalcAll):
+   the left and right walls read A = bottom, B = top; the roof and
+   the floor read A = left, B = right. A substep is done when both
+   readings were committed by Continue and still match the inputs.
+   A total of 0 is a real answer here (laser against the wall), so
+   unlike the base dimensions the whole number may be zero; it just
+   has to be typed. */
+const OFF_KEYS = ['L', 'R', 'T', 'B'];
+const OFF_SECTION = { L: 'offL', R: 'offR', T: 'offT', B: 'offB' };
+function offsetTotals(key) {
+  const o = state.offsets[key];
+  return {
+    a: (parseFloat(o.aWhole) || 0) + (parseFloat(o.aFrac) || 0),
+    b: (parseFloat(o.bWhole) || 0) + (parseFloat(o.bFrac) || 0)
+  };
+}
+function offsetValidationError(key) {
+  const o = state.offsets[key];
+  const pairs = [[o.aWhole, o.aFrac], [o.bWhole, o.bFrac]];
+  for (const [wholeRaw, fracRaw] of pairs) {
+    const wholeStr = String(wholeRaw ?? '').trim();
+    const frac = parseFloat(fracRaw) || 0;
+    if (wholeStr === '') return frac > 0 ? 'offErrorWhole' : 'offError';
+    const whole = Number(wholeStr);
+    if (!Number.isFinite(whole) || whole < 0) return 'offError';
+    if (!Number.isInteger(whole)) return 'offErrorWhole';
+    if (whole === 0 && frac > 0) return 'offErrorWhole';
+    if (whole + frac > DIMS_MAX) return 'offErrorMax';
+  }
+  return null;
+}
+function offsetDone(key) {
+  const c = state.offsets[key].committed;
+  if (!c) return false;
+  const t = offsetTotals(key);
+  return t.a === c.a && t.b === c.b;
+}
+function offsetState(key) {
+  if (state.offsets[key].error) return 'error';
+  if (offsetDone(key)) return 'done';
+  if (state.activeSection === OFF_SECTION[key]) return 'ongoing-section';
+  return 'todo';
+}
+function offsetsAllDone() { return OFF_KEYS.every((k) => offsetDone(k)); }
+function offsetsGroupState() {
+  if (OFF_KEYS.some((k) => state.offsets[k].error)) return 'error';
+  if (offsetsAllDone()) return 'done';
+  if (OFF_KEYS.some((k) => state.activeSection === OFF_SECTION[k])) return 'ongoing-section';
+  return 'todo';
+}
+function photoDone() { return state.photo.decided; }
+function photoState() {
+  if (photoDone()) return 'done';
+  if (state.activeSection === 'photo') return 'ongoing-section';
+  return 'todo';
+}
+function progressPct() {
+  let done = 0;
+  if (section1Done()) done++;
+  if (section2Done()) done++;
+  for (const k of OFF_KEYS) if (offsetDone(k)) done++;
+  if (photoDone()) done++;
+  return Math.round((done / 7) * 100);
+}
+
+/* ---------- desnivel math ----------
+   Copied from adhd.js (the wizard engine) so a flow measurement
+   stores byte-identical labels and derived dimensions: raw is
+   a - b; the arrow depends on the wall (the right wall and the
+   floor flip theirs, exactly like recalcAll does). */
+function toFracStr(decimal) {
+  if (decimal === 0) return '0"';
+  const whole = Math.floor(Math.abs(decimal));
+  const frac = Math.abs(decimal) - whole;
+  const sixteenths = Math.round(frac * 16);
+  const sign = decimal < 0 ? '-' : '';
+  if (sixteenths === 0) return `${sign}${whole}"`;
+  if (sixteenths === 16) return `${sign}${whole + 1}"`;
+  const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+  const g = gcd(sixteenths, 16);
+  const n = sixteenths / g, d = 16 / g;
+  if (whole === 0) return `${sign}${n}/${d}"`;
+  return `${sign}${whole} ${n}/${d}"`;
+}
+function offsetResult(key, live) {
+  const c = live ? offsetTotals(key) : state.offsets[key].committed;
+  if (!c) return null;
+  const diff = c.a - c.b;
+  if (Math.abs(diff) < 0.001) return { val: 0, dir: 'NIVEL', label: 'Nivel', raw: 0, signed: 0, slabel: '0"', dlabel: 'Nivel' };
+  const val = Math.abs(diff);
+  let arrow;
+  if (key === 'L') arrow = diff > 0 ? '→' : '←';
+  else if (key === 'R') arrow = diff > 0 ? '←' : '→';
+  else if (key === 'T') arrow = diff > 0 ? '↓' : '↑';
+  else arrow = diff > 0 ? '↑' : '↓';
+  // Signed offset along the measuring direction A -> B (confirmed: A=10, B=12
+  // gives +2): end minus start = -(a - b). Shown beside the arrow label; the
+  // arrow and every dimension still come from raw (a - b), unchanged.
+  const signed = -diff;
+  const slabel = (signed > 0 ? '+' : '-') + toFracStr(val);
+  return { val, dir: arrow, label: arrow + ' ' + toFracStr(val), dlabel: arrow + ' ' + toFracStr(val) + ' (' + slabel + ')', raw: diff, signed, slabel };
+}
+function derivedDims(live) {
+  const c = live ? (dimsValid() ? dimsTotals() : null) : state.dims.committed;
+  if (!c || !(live ? OFF_KEYS.every((k) => !offsetValidationError(k)) : offsetsAllDone())) return null;
+  const izq = offsetResult('L', live), der = offsetResult('R', live), techo = offsetResult('T', live), piso = offsetResult('B', live);
+  return {
+    anchoTop: Math.max(0, c.w - izq.raw - der.raw),
+    altoDer: Math.max(0, c.h - techo.raw - piso.raw)
+  };
+}
+
+/* ---------- customer identity (flag 2) ----------
+   The org's customer record key IS the URL-encoded name (orgs/{orgId}/
+   customers/{encodeURIComponent(name)}; see dashboard.html and
+   firestore.rules). A named customer therefore already has a stable
+   id. A customer created unnamed in step 1 gets a generated document
+   id, assigned when step 1 completes and persisted on the job doc. */
+function resolvedCustomerName() {
+  if (state.project && state.project.customer) return state.project.customer;
+  return state.customerName || '';
+}
+function ensureCustomerId() {
+  const name = resolvedCustomerName();
+  if (name) { state.customerId = encodeURIComponent(name); return state.customerId; }
+  if (!state.customerId) {
+    try {
+      state.customerId = doc(collection(db, 'orgs', state.orgId || 'demo', 'customers')).id;
+    } catch (e) {
+      state.customerId = 'cust-' + Math.random().toString(36).slice(2, 10);
+    }
+  }
+  return state.customerId;
+}
+
+/* ---------- step-1 gating (M17) + mobile scroll (M16) ---------- */
+function section1HintText() {
+  const whoMissing = !whoValid();
+  const locMissing = state.location.trim().length === 0;
+  if (!whoMissing && !locMissing) return '';
+  if (whoMissing && locMissing) return S().step1HintBoth;
+  if (whoMissing) return state.who === 'company-existing' ? S().step1HintProject : S().step1HintWho;
+  return S().step1HintLocation;
+}
+const STEP_EL = {
+  details: 'flow-step1', dims: 'flow-step2', direct: 'flow-step-direct',
+  offL: 'flow-step-offL', offR: 'flow-step-offR', offT: 'flow-step-offT', offB: 'flow-step-offB',
+  photo: 'flow-step-photo', summary: 'flow-step-summary'
+};
+function scrollToForm() {
+  if (!window.matchMedia('(max-width: 900px)').matches) return;
+  const target = $(STEP_EL[state.activeSection] || 'flow-step1');
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ---------- rendering ---------- */
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.title = S().docTitle;
+  document.querySelectorAll('[data-s]').forEach((el) => {
+    const k = el.getAttribute('data-s');
+    if (S()[k] != null) el.textContent = S()[k];
+  });
+  document.querySelectorAll('[data-s-ph]').forEach((el) => {
+    const k = el.getAttribute('data-s-ph');
+    if (S()[k] != null) el.setAttribute('placeholder', S()[k]);
+  });
+  document.querySelectorAll('[data-s-aria]').forEach((el) => {
+    const k = el.getAttribute('data-s-aria');
+    if (S()[k] != null) el.setAttribute('aria-label', S()[k]);
+  });
+  const loader = $('flow-loading');
+  if (loader) loader.textContent = S().loading;
+  $('flow-guard-text').innerHTML = S().guardHtml;
+}
+
+function renderContext() {
+  const cEl = $('flow-ctx-customer');
+  const pEl = $('flow-ctx-project');
+  let cHtml, pHtml;
+  /* Dev mode shows the customer id beside the name (Giulia's boards):
+     for a named customer the id is its record key, the URL-encoded
+     name; for an unnamed one it is the id assigned in step 1. */
+  const custName = resolvedCustomerName();
+  const custId = custName ? encodeURIComponent(custName) : state.customerId;
+  const idSuffix = state.devMode && custId
+    ? ' <span class="ctx-id">(id ' + esc(custId) + ')</span>' : '';
+  if (custName) {
+    cHtml = esc(custName) + idSuffix;
+  } else if (state.project) {
+    cHtml = '<span class="dim">' + esc(S().ctxProjectCustomer) + '</span>' + idSuffix;
+  } else if (state.who === 'individual' || state.who === 'company-new') {
+    cHtml = '<span class="dim">' + esc(S().newCustomer) + '</span>' + idSuffix;
+  } else {
+    cHtml = '<span class="dim">' + esc(S().noCustomer) + '</span>';
+  }
+  if (state.project) {
+    pHtml = esc(state.project.name);
+    if (state.devMode && state.project.id) {
+      pHtml += ' <span class="ctx-id">(id ' + esc(state.project.id) + ')</span>';
+    }
+  } else if (state.who === 'company-new') {
+    pHtml = '<span class="dim">' + esc(S().newProject) + '</span>';
+  } else {
+    pHtml = '<span class="dim">' + esc(S().noProject) + '</span>';
+  }
+  cEl.innerHTML = cHtml;
+  pEl.innerHTML = pHtml;
+}
+
+function renderProgress() {
+  const pct = progressPct();
+  $('flow-progress-fill').style.width = pct + '%';
+  $('flow-progress').setAttribute('aria-valuenow', String(pct));
+  $('flow-progress-label').textContent = S().progressDone.replace('{n}', String(pct));
+  const STATE_LABEL = { done: 'stateDone', error: 'stateError', 'ongoing-section': 'stateOngoingSection', ongoing: 'stateOngoing', todo: 'stateTodo' };
+  const setRing = (id, st) => {
+    const r = $(id);
+    if (!r) return;
+    r.dataset.state = st;
+    r.title = S()[STATE_LABEL[st]];
+  };
+  setRing('flow-ring-1', section1State());
+  setRing('flow-ring-2', section2State());
+  setRing('flow-ring-off', offsetsGroupState());
+  for (const k of OFF_KEYS) setRing('flow-ring-off' + k, offsetState(k));
+  setRing('flow-ring-photo', photoState());
+  $('flow-sec-1').classList.toggle('active', state.activeSection === 'details');
+  $('flow-sec-2').classList.toggle('active', state.activeSection === 'dims');
+  $('flow-sec-off').classList.toggle('active', OFF_KEYS.some((k) => state.activeSection === OFF_SECTION[k]));
+  for (const k of OFF_KEYS) $('flow-sec-off' + k).classList.toggle('active', state.activeSection === OFF_SECTION[k]);
+  $('flow-sec-photo').classList.toggle('active', state.activeSection === 'photo');
+}
+
+function renderWho() {
+  document.querySelectorAll('[data-who]').forEach((b) => {
+    b.classList.toggle('selected', b.getAttribute('data-who') === state.who);
+  });
+  const box = $('flow-projects');
+  if (state.who === 'company-existing') {
+    box.classList.add('open');
+    if (!state.projectsLoaded) {
+      box.innerHTML = '<div class="flow-empty">' + esc(S().loadingProjects) + '</div>';
+    } else if (!state.projects.length) {
+      box.innerHTML = '<div class="flow-empty">' + esc(S().noProjects) + '</div>';
+    } else {
+      box.innerHTML = '<div class="flow-empty" style="font-weight:600;color:var(--niv-text)">' + esc(S().pickProject) + '</div>' +
+        state.projects.map((p) =>
+          '<button type="button" class="flow-opt' + (state.project && state.project.id === p.id ? ' selected' : '') +
+          '" data-project="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('');
+      box.querySelectorAll('[data-project]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const p = state.projects.find((x) => x.id === b.getAttribute('data-project'));
+          if (p) { state.project = p; state.customerId = ''; state.touched = true; render(); }
+        });
+      });
+    }
+  } else {
+    box.classList.remove('open');
+    box.innerHTML = '';
+  }
+}
+
+function renderNextStub() {
+  const stub = $('flow-next-stub');
+  if (!section1Done()) { stub.classList.remove('on'); stub.innerHTML = ''; return; }
+  stub.classList.add('on');
+  stub.innerHTML = state.who === 'individual'
+    ? '<strong>' + esc(S().optIndividual) + '.</strong> ' + esc(S().nextIndividual)
+    : esc(S().nextReady);
+}
+
+function renderSections() {
+  for (const key of Object.keys(STEP_EL)) {
+    const el = $(STEP_EL[key]);
+    if (el) el.style.display = state.activeSection === key ? '' : 'none';
+  }
+  /* Final summary: the rail's step list is replaced by the summary
+     itself (Giulia's boards); rows there navigate back to steps. */
+  const inSummary = state.activeSection === 'summary';
+  $('flow-sections').style.display = inSummary ? 'none' : '';
+  $('flow-summary-nav').hidden = !inSummary;
+  if (inSummary) renderSummaryNav();
+}
+
+function renderSummaryNav() {
+  const c = state.dims.committed;
+  $('flow-sum-w').textContent = c ? toFracStr(c.w) : '---';
+  $('flow-sum-h').textContent = c ? toFracStr(c.h) : '---';
+  for (const k of OFF_KEYS) {
+    const r = offsetResult(k);
+    $('flow-sum-off' + k).textContent = r ? r.dlabel : '---';
+  }
+  const name = resolvedCustomerName();
+  $('flow-sum-cust').textContent = name || S().sumNoCustomer;
+  $('flow-sum-proj').textContent = state.project ? state.project.name : S().sumNoProject;
+  $('flow-sum-area').textContent = state.area.trim() || '---';
+  $('flow-sum-loc').textContent = state.location.trim() || '---';
+  const maps = $('flow-sum-maps');
+  if (state.location.trim()) {
+    maps.style.display = '';
+    maps.href = state.locationCoords
+      ? 'https://www.google.com/maps?q=' + state.locationCoords.lat + ',' + state.locationCoords.lng
+      : 'https://www.google.com/maps?q=' + encodeURIComponent(state.location.trim());
+  } else {
+    maps.style.display = 'none';
+  }
+}
+
+function renderUser() {
+  if (!state.user) return;
+  $('flow-user-name').textContent = state.user.name || state.user.email || '';
+  $('flow-user-email').textContent = state.user.email || '';
+  const av = $('flow-avatar');
+  if (state.user.photoURL) {
+    av.innerHTML = '<img src="' + esc(state.user.photoURL) + '" alt="">';
+  } else {
+    const src = state.user.name || state.user.email || '?';
+    av.textContent = src.trim().charAt(0).toUpperCase() || '?';
+  }
+}
+
+/* Free plan rail card (Giulia's boards): the banner zone shows the
+   free-version notice on every step for Free plan accounts. The dev
+   environment card (niv-envmark) takes the zone instead while a dev
+   mark is active: one banner at a time. planState comes from
+   niv-brandmark's three-state resolution at boot ('free' shows the
+   card; 'dev' and null/paid do not). */
+function renderPlanCard() {
+  const el = $('flow-plan-card');
+  if (!el) return;
+  const devMark = !!(window.NivEnvMark && window.NivEnvMark.isDev && window.NivEnvMark.isDev());
+  const show = state.planState === 'free' && !devMark;
+  el.classList.toggle('on', show);
+  if (show) {
+    el.innerHTML = '<strong>' + esc(S().freeTitle) + '</strong><span class="plan">' + esc(S().freePlan) + '</span>';
+  } else {
+    el.innerHTML = '';
+  }
+}
+
+function render() {
+  applyLang();
+  renderPlanCard();
+  renderContext();
+  renderProgress();
+  renderWho();
+  renderNextStub();
+  renderSections();
+  renderUser();
+}
+
+/* ---------- graph panel: the current embed renderer, unmodified ----
+   adhd.js is loaded as a classic script above. This page deliberately
+   has NO #drawing-canvas element, so the wizard engine inside adhd.js
+   stays dormant (its init is guarded on that element) and only
+   window.embedGraph is used, exactly as dashboard.html uses it.
+   The renderer paints its own deliberate light canvas; darkening it
+   is a separate, contrast-gated step in GRAPH_MODULE_PLAN.md. */
+let graphMounted = false;
+function mountGraph() {
+  const cvs = $('flow-graph-canvas');
+  const panel = cvs.parentElement;
+  if (!cvs || !panel || typeof window.embedGraph !== 'function') return;
+  const w = Math.max(280, Math.floor(panel.clientWidth));
+  const h = Math.max(220, Math.floor(panel.clientHeight));
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cvs.__nvDpr = dpr;
+  cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
+  /* Feed: the embed payload's base fields, the same shape dashboard
+     passes for a job (hueco.anchoBot / hueco.altoIzq are the stored
+     whole+fraction totals of the wizard's base fields). Until base
+     dimensions are committed, the neutral 36 x 84 defaults the
+     renderer itself falls back to. Offsets feed their committed
+     desnivel labels (uncommitted walls stay 'Nivel', the renderer's
+     own neutral), plus the derived top width / right height once
+     all four are in, exactly like dashboard's _graphDataFor. */
+  const edit = state.activeSection === 'direct';
+  let c = state.dims.committed;
+  if (edit) {
+    // Live and coherent: each typed base value drives the geometry at
+    // once; an untyped one keeps the neutral default.
+    const tt = dimsTotals();
+    const okn = (v) => typeof v === 'number' && isFinite(v) && v > 0;
+    const typedN = (w) => String(w ?? '').trim() !== '';
+    c = { w: (typedN(state.dims.wWhole) && okn(tt.w)) ? tt.w : 36, h: (typedN(state.dims.hWhole) && okn(tt.h)) ? tt.h : 84 };
+  }
+  else if (!c && !dimsValidationError()) c = dimsTotals();
+  const lab = (k) => {
+    const r = edit ? (offsetValidationError(k) ? null : offsetResult(k, true)) : offsetResult(k);
+    return r ? r.dlabel : 'Nivel';
+  };
+  const payload = {
+    anchoBot: c ? c.w : 36, altoIzq: c ? c.h : 84,
+    pIL: lab('L'), pDL: lab('R'), tL: lab('T'), pL: lab('B')
+  };
+  const der = derivedDims(edit);
+  if (der) { payload.anchoTop = der.anchoTop; payload.altoDer = der.altoDer; }
+  if (edit) {
+    payload.editable = true;
+    payload.onEdit = openGraphEditor;
+    const t = dimsTotals();
+    const typed = (w) => String(w ?? '').trim() !== '';
+    payload.chips = {
+      W: { t: typed(state.dims.wWhole) ? S().chipW + ' ' + toFracStr(t.w) : S().chipW + ' ?', ok: typed(state.dims.wWhole) },
+      H: { t: typed(state.dims.hWhole) ? S().chipH + ' ' + toFracStr(t.h) : S().chipH + ' ?', ok: typed(state.dims.hWhole) }
+    };
+    for (const r of DIRECT_ROWS) {
+      const o = state.offsets[r.key];
+      const ot = offsetTotals(r.key);
+      const ta = typed(o.aWhole), tb = typed(o.bWhole);
+      const lines = [r.pair, (ta ? toFracStr(ot.a) : '?') + ' \u2192 ' + (tb ? toFracStr(ot.b) : '?')];
+      const res = (ta && tb && !offsetValidationError(r.key)) ? offsetResult(r.key, true) : null;
+      if (res) lines.push(res.slabel);
+      payload.chips[r.key] = { t: lines, ok: !!res };
+    }
+  }
+  window.embedGraph(cvs, payload);
+  graphMounted = true;
+}
+let resizeTimer = null;
+let lastGraphW = 0;
+window.addEventListener('resize', () => {
+  if (!graphMounted) return;
+  // A keyboard changes only the height: keep the graph as it is.
+  if (window.innerWidth === lastGraphW && document.body.classList.contains('flow-gedit-open')) return;
+  lastGraphW = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(mountGraph, 250);
+});
+
+/* ---------- watermark (testing surface only) ---------- */
+async function loadWatermark() {
+  if (state.surface !== 'testing') return;
+  try {
+    const snap = await getDoc(doc(db, 'app_updates', 'backend'));
+    if (!snap.exists()) return;
+    const d = snap.data() || {};
+    const ver = d.friendlyVersion || '';
+    const commit = String(d.commit || '').slice(0, 6);
+    if (!ver) return;
+    $('flow-watermark').textContent = 'TEST - v' + ver + (commit ? ' (' + commit + ')' : '');
+    $('flow-watermark').classList.add('on');
+  } catch (e) { /* registry unreadable: no watermark, never a fake one */ }
+}
+
+/* ---------- interactions ---------- */
+document.querySelectorAll('[data-who]').forEach((b) => {
+  b.addEventListener('click', () => {
+    state.who = b.getAttribute('data-who');
+    state.touched = true;
+    if (state.who !== 'company-existing') state.project = null;
+    state.customerId = ''; // customer source changed: re-derive at step 1 completion
+    render();
+  });
+});
+
+$('flow-area').addEventListener('input', (e) => {
+  state.area = e.target.value;
+  state.touched = true;
+});
+
+$('flow-location').addEventListener('input', (e) => {
+  state.location = e.target.value;
+  state.touched = true;
+  if (state.location.trim().length > 0) {
+    const st = $('flow-geo-status');
+    st.textContent = '';
+    st.classList.remove('err');
+  }
+  if ($('flow-hint').textContent) $('flow-hint').textContent = section1HintText();
+  renderProgress();
+  renderNextStub();
+});
+
+$('flow-geo').addEventListener('click', () => {
+  state.touched = true;
+  const status = $('flow-geo-status');
+  status.classList.remove('err');
+  if (!('geolocation' in navigator)) {
+    status.textContent = S().geoUnsupported;
+    status.classList.add('err');
+    return;
+  }
+  status.textContent = S().geoBusy;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      state.locationCoords = { lat, lng };
+      state.location = lat.toFixed(5) + ', ' + lng.toFixed(5);
+      $('flow-location').value = state.location;
+      status.textContent = S().geoAdded;
+      renderProgress();
+      renderNextStub();
+    },
+    () => {
+      status.textContent = S().geoDenied;
+      status.classList.add('err');
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+  );
+});
+
+/* ---------- section navigation ----------
+   The sidebar list is the only navigation (Giulia's boards: no
+   Back/Forward buttons). A step opens only when every step before
+   it is done, the cascade section 2 always had, now across the
+   whole flow. The Offsets parent jumps to its first unfinished
+   substep. Summary rows use the same door back to their step. */
+const SECTION_ORDER = ['details', 'dims', 'offL', 'offR', 'offT', 'offB', 'photo'];
+function sectionDone(key) {
+  if (key === 'details') return section1Done();
+  if (key === 'dims') return section2Done();
+  if (key === 'photo') return photoDone();
+  return offsetDone(key.slice(3));
+}
+function gateFor(key) {
+  if (key === 'direct') return section1Done() ? '' : 'step1';
+  const idx = SECTION_ORDER.indexOf(key);
+  for (let i = 0; i < idx; i++) {
+    const missing = SECTION_ORDER[i];
+    if (sectionDone(missing)) continue;
+    if (missing === 'details') return 'step1';
+    if (missing === 'dims') return 'hintDimsFirst';
+    return key === 'photo' ? 'hintOffsetsFirst' : 'hintPrevOffset';
+  }
+  return '';
+}
+function syncGraphMode() {
+  const on = state.activeSection === 'direct';
+  document.body.classList.toggle('flow-graph-main', on);
+  if (!on) closeGraphEditor();
+  if (on) directTouched(true);
+  mountGraph();
+}
+function goToSection(key) {
+  const gate = gateFor(key);
+  if (gate) {
+    $('flow-hint').textContent = gate === 'step1' ? section1HintText() : S()[gate];
+    return false;
+  }
+  state.activeSection = key;
+  if (key === 'dims') state.dims.visited = true;
+  const offKey = OFF_KEYS.find((k) => OFF_SECTION[k] === key);
+  if (offKey) state.offsets[offKey].visited = true;
+  $('flow-hint').textContent = '';
+  render();
+  syncGraphMode();
+  if (key !== 'direct') scrollToForm(); else window.scrollTo(0, 0);
+  return true;
+}
+
+$('flow-sec-1').addEventListener('click', () => goToSection('details'));
+$('flow-sec-2').addEventListener('click', () => goToSection('dims'));
+$('flow-sec-off').addEventListener('click', () => {
+  const firstOpen = OFF_KEYS.map((k) => OFF_SECTION[k]).find((sec) => !sectionDone(sec)) || 'offL';
+  goToSection(firstOpen);
+});
+for (const k of OFF_KEYS) {
+  $('flow-sec-off' + k).addEventListener('click', () => goToSection(OFF_SECTION[k]));
+}
+$('flow-sec-photo').addEventListener('click', () => goToSection('photo'));
+document.querySelectorAll('[data-goto]').forEach((b) => {
+  b.addEventListener('click', () => goToSection(b.getAttribute('data-goto')));
+});
+
+$('flow-step1-continue').addEventListener('click', () => {
+  state.touched = true;
+  if (!section1Done()) {
+    $('flow-hint').textContent = section1HintText();
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      $('flow-hint').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return;
+  }
+  /* Step 1 complete: the customer gets its stable id here (flag 2). */
+  ensureCustomerId();
+  goToSection('dims');
+});
+
+/* ---------- base dimensions ---------- */
+/* The fraction set is the wizard's own (index.html FRAC_OPTIONS):
+   sixteenths, decimal values, populated the same idempotent way. */
+const FRAC_OPTIONS = `
+<option value="0">0</option>
+<option value="0.0625">1/16</option>
+<option value="0.125">1/8</option>
+<option value="0.1875">3/16</option>
+<option value="0.25">1/4</option>
+<option value="0.3125">5/16</option>
+<option value="0.375">3/8</option>
+<option value="0.4375">7/16</option>
+<option value="0.5">1/2</option>
+<option value="0.5625">9/16</option>
+<option value="0.625">5/8</option>
+<option value="0.6875">11/16</option>
+<option value="0.75">3/4</option>
+<option value="0.8125">13/16</option>
+<option value="0.875">7/8</option>
+<option value="0.9375">15/16</option>
+`;
+$('flow-w-frac').innerHTML = FRAC_OPTIONS;
+$('flow-h-frac').innerHTML = FRAC_OPTIONS;
+
+function bindDim(inputId, key) {
+  $(inputId).addEventListener('input', (e) => {
+    state.dims[key] = e.target.value;
+    state.touched = true;
+    if (state.dims.error) { state.dims.error = false; $('flow-dims-error').classList.remove('on'); }
+    renderProgress();
+  });
+  $(inputId).addEventListener('change', (e) => { state.dims[key] = e.target.value; });
+}
+bindDim('flow-w-whole', 'wWhole');
+bindDim('flow-w-frac', 'wFrac');
+bindDim('flow-h-whole', 'hWhole');
+bindDim('flow-h-frac', 'hFrac');
+
+$('flow-dims-continue').addEventListener('click', () => {
+  state.touched = true;
+  const errKey = dimsValidationError();
+  if (errKey) {
+    state.dims.error = true;
+    const err = $('flow-dims-error');
+    err.textContent = S()[errKey];
+    err.classList.add('on');
+    renderProgress();
+    return;
+  }
+  state.dims.error = false;
+  $('flow-dims-error').classList.remove('on');
+  state.dims.committed = dimsTotals();
+  render();
+  mountGraph();
+  goToSection('offL');
+});
+
+/* ---------- offsets ---------- */
+for (const k of OFF_KEYS) {
+  $('flow-off' + k + '-a-frac').innerHTML = FRAC_OPTIONS;
+  $('flow-off' + k + '-b-frac').innerHTML = FRAC_OPTIONS;
+}
+function bindOffset(key) {
+  const bind = (inputId, field) => {
+    $(inputId).addEventListener('input', (e) => {
+      const o = state.offsets[key];
+      o[field] = e.target.value;
+      state.touched = true;
+      if (o.error) { o.error = false; $('flow-off' + key + '-error').classList.remove('on'); }
+      renderProgress();
+    });
+    $(inputId).addEventListener('change', (e) => { state.offsets[key][field] = e.target.value; });
+  };
+  bind('flow-off' + key + '-a-whole', 'aWhole');
+  bind('flow-off' + key + '-a-frac', 'aFrac');
+  bind('flow-off' + key + '-b-whole', 'bWhole');
+  bind('flow-off' + key + '-b-frac', 'bFrac');
+  $('flow-off' + key + '-continue').addEventListener('click', () => {
+    state.touched = true;
+    const o = state.offsets[key];
+    const errKey = offsetValidationError(key);
+    if (errKey) {
+      o.error = true;
+      const err = $('flow-off' + key + '-error');
+      err.textContent = S()[errKey];
+      err.classList.add('on');
+      renderProgress();
+      return;
+    }
+    o.error = false;
+    $('flow-off' + key + '-error').classList.remove('on');
+    o.committed = offsetTotals(key);
+    render();
+    mountGraph();
+    goToSection({ L: 'offR', R: 'offT', T: 'offB', B: 'photo' }[key]);
+  });
+}
+for (const k of OFF_KEYS) bindOffset(k);
+
+/* ---------- direct entry (readings on one screen) ----------
+   Reversible preview interpretation of "enter values directly OR be
+   guided": the user types the base dimensions and the A/B/C/D readings
+   themselves; offsets stay derived (A to B = B minus A). It edits the
+   same state fields as the guided steps, so switching modes keeps every
+   typed value. Order follows the measurement order: A+B, C+D, B+D, A+C. */
+const DIRECT_ROWS = [
+  { key: 'L', pair: 'A + B', aKey: 'pairBottom', bKey: 'pairTop', title: 'secOffL' },
+  { key: 'R', pair: 'C + D', aKey: 'pairBottom', bKey: 'pairTop', title: 'secOffR' },
+  { key: 'T', pair: 'B + D', aKey: 'pairLeft', bKey: 'pairRight', title: 'secOffT' },
+  { key: 'B', pair: 'A + C', aKey: 'pairLeft', bKey: 'pairRight', title: 'secOffB' }
+];
+function buildDirectRows() {
+  /* Read-only summary under the graph: the numbers themselves are typed on
+     the graph (tap a chip), not in a form. */
+  let h = '<div class="flow-dims-unit" id="flow-d-base-res"></div>';
+  for (const r of DIRECT_ROWS) {
+    h += '<div class="flow-dims-unit" id="flow-d-' + r.key + '-res" aria-live="polite"></div>';
+  }
+  $('flow-direct-rows').innerHTML = h;
+}
+function directFill() { directTouched(true); }
+let directGraphTimer = null;
+function directTouched(noTouch) {
+  if (!noTouch) state.touched = true;
+  $('flow-direct-error').classList.remove('on');
+  clearTimeout(directGraphTimer);
+  directGraphTimer = setTimeout(() => { if (graphMounted) mountGraph(); }, 120);
+  const typed = (w) => String(w ?? '').trim() !== '';
+  const bt = dimsTotals();
+  $('flow-d-base-res').textContent = (typed(state.dims.wWhole) && typed(state.dims.hWhole)) ? S().widthLabel + ' x ' + S().heightLabel + ': ' + toFracStr(bt.w) + ' x ' + toFracStr(bt.h) : '';
+  for (const r of DIRECT_ROWS) {
+    const o = state.offsets[r.key];
+    const el = $('flow-d-' + r.key + '-res');
+    if (!typed(o.aWhole) || !typed(o.bWhole)) { el.textContent = ''; continue; }
+    const t = offsetTotals(r.key);
+    const sgn = t.b - t.a;
+    const pl = r.pair.split(' + ');
+    el.textContent = pl[0] + ' ' + S().directTo + ' ' + pl[1] + ': ' + (Math.abs(sgn) < 0.001 ? '0"' : (sgn > 0 ? '+' : '-') + toFracStr(Math.abs(sgn)));
+  }
+}
+
+/* On-graph editor: tapping a chip on the graph opens this small popover
+   next to it. Same state fields as the guided steps. */
+function closeGraphEditor() {
+  document.body.classList.remove('flow-gedit-open');
+  const p = $('flow-gedit'); if (p) p.remove();
+}
+function openGraphEditor(key, rect) {
+  closeGraphEditor();
+  const panel = $('flow-graph-canvas').parentElement;
+  const fields = key === 'W' ? [[S().widthLabel, 'wWhole', 'wFrac', state.dims]]
+    : key === 'H' ? [[S().heightLabel, 'hWhole', 'hFrac', state.dims]]
+    : (() => { const r = DIRECT_ROWS.find((x) => x.key === key); const o = state.offsets[key];
+        const pl = r.pair.split(' + ');
+        return [[pl[0] + ' \u00b7 ' + S()[r.aKey], 'aWhole', 'aFrac', o], [pl[1] + ' \u00b7 ' + S()[r.bKey], 'bWhole', 'bFrac', o]]; })();
+  const p = document.createElement('div');
+  document.body.classList.add('flow-gedit-open');
+  p.id = 'flow-gedit'; p.className = 'flow-gedit'; p.setAttribute('role', 'dialog');
+  let h = '';
+  fields.forEach((f, i) => {
+    h += '<label class="flow-gedit-f"><span>' + esc(f[0]) + '</span><span class="flow-gedit-row">' +
+      '<input type="number" class="flow-whole" data-i="' + i + '" min="0" step="1" inputmode="numeric" placeholder="' + esc(S().wholePh) + '" />' +
+      '<select class="flow-frac" data-i="' + i + '" aria-label="' + esc(S().ariaFraction) + '">' + FRAC_OPTIONS + '</select></span></label>';
+  });
+  h += '<button type="button" class="flow-gedit-done">' + esc(S().editDone) + '</button>';
+  p.innerHTML = h;
+  panel.appendChild(p);
+  fields.forEach((f, i) => {
+    const w = p.querySelector('input[data-i="' + i + '"]'), fr = p.querySelector('select[data-i="' + i + '"]');
+    w.value = f[3][f[1]]; fr.value = f[3][f[2]];
+    w.addEventListener('input', () => { f[3][f[1]] = w.value; directTouched(); });
+    fr.addEventListener('change', () => { f[3][f[2]] = fr.value; directTouched(); });
+    w.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); const nx = p.querySelector('input[data-i="' + (i + 1) + '"]'); if (nx) nx.focus(); else closeGraphEditor(); }
+      if (e.key === 'Escape') closeGraphEditor();
+    });
+  });
+  p.querySelector('.flow-gedit-done').addEventListener('click', closeGraphEditor);
+  const pw = p.offsetWidth, ph = p.offsetHeight;
+  let x = rect.x + rect.w / 2 - pw / 2, y = rect.y + rect.h + 8;
+  if (y + ph > panel.clientHeight - 6) y = Math.max(6, rect.y - ph - 8);
+  x = Math.max(6, Math.min(panel.clientWidth - pw - 6, x));
+  p.style.left = x + 'px'; p.style.top = y + 'px';
+  p.querySelector('input').focus();
+  try { p.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+  if (window.visualViewport) { const vv = () => { if (!document.body.contains(p)) { window.visualViewport.removeEventListener('resize', vv); return; } try { p.scrollIntoView({ block: 'nearest' }); } catch (e) {} }; window.visualViewport.addEventListener('resize', vv); }
+}
+function syncGuidedInputs() {
+  const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+  set('flow-w-whole', state.dims.wWhole); set('flow-w-frac', state.dims.wFrac);
+  set('flow-h-whole', state.dims.hWhole); set('flow-h-frac', state.dims.hFrac);
+  for (const k of OFF_KEYS) {
+    const o = state.offsets[k];
+    set('flow-off' + k + '-a-whole', o.aWhole); set('flow-off' + k + '-a-frac', o.aFrac);
+    set('flow-off' + k + '-b-whole', o.bWhole); set('flow-off' + k + '-b-frac', o.bFrac);
+  }
+}
+buildDirectRows();
+$('flow-direct-open').addEventListener('click', () => { if (goToSection('direct')) directFill(); });
+$('flow-direct-guided').addEventListener('click', () => { syncGuidedInputs(); goToSection('dims'); });
+$('flow-direct-continue').addEventListener('click', () => {
+  state.touched = true;
+  const err = $('flow-direct-error');
+  let errKey = dimsValidationError();
+  if (!errKey) for (const k of OFF_KEYS) { errKey = offsetValidationError(k); if (errKey) break; }
+  if (errKey) {
+    err.textContent = S()[errKey] || S().offError;
+    err.classList.add('on');
+    return;
+  }
+  state.dims.error = false;
+  state.dims.committed = dimsTotals();
+  for (const k of OFF_KEYS) { state.offsets[k].error = false; state.offsets[k].committed = offsetTotals(k); state.offsets[k].visited = true; }
+  state.dims.visited = true;
+  syncGuidedInputs();
+  render();
+  mountGraph();
+  goToSection('photo');
+});
+
+/* ---------- photo of area ----------
+   The app's photo handling, minus the wizard's annotation editor
+   (the boards ask for a plain photo of the area): the picked image
+   becomes a JPEG data URL in state, and the save path uploads it to
+   the same Storage location the wizard uses and stores the download
+   URL on the job, so the dashboard shows it like any other. */
+function setPhotoStatus(key, isErr) {
+  const st = $('flow-photo-status');
+  st.textContent = key ? S()[key] : '';
+  st.classList.toggle('err', !!isErr);
+}
+function decidePhoto() {
+  state.photo.decided = true;
+  $('flow-photo-continue').style.display = '';
+  renderProgress();
+}
+function downscalePhoto(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const MAX = 1600;
+        const scale = Math.min(1, MAX / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        if (scale >= 1) { resolve(dataUrl); return; }
+        const cvs = document.createElement('canvas');
+        cvs.width = Math.round(img.naturalWidth * scale);
+        cvs.height = Math.round(img.naturalHeight * scale);
+        cvs.getContext('2d').drawImage(img, 0, 0, cvs.width, cvs.height);
+        resolve(cvs.toDataURL('image/jpeg', 0.85));
+      } catch (err) { reject(err); }
+    };
+    img.onerror = () => reject(new Error('image decode failed'));
+    img.src = dataUrl;
+  });
+}
+$('flow-photo-sure').addEventListener('click', () => {
+  state.touched = true;
+  $('flow-photo-input').click();
+});
+$('flow-photo-input').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onerror = () => setPhotoStatus('photoReadError', true);
+  reader.onload = () => {
+    downscalePhoto(String(reader.result || '')).then((url) => {
+      state.photo.dataUrl = url;
+      const img = $('flow-photo-preview');
+      img.src = url;
+      img.style.display = '';
+      setPhotoStatus('photoAdded', false);
+      decidePhoto();
+      goToSection('summary');
+    }).catch(() => setPhotoStatus('photoReadError', true));
+  };
+  reader.readAsDataURL(file);
+});
+$('flow-photo-skip').addEventListener('click', () => {
+  state.touched = true;
+  state.photo.dataUrl = null;
+  const img = $('flow-photo-preview');
+  img.style.display = 'none';
+  img.removeAttribute('src');
+  setPhotoStatus('photoSkipped', false);
+  decidePhoto();
+  goToSection('summary');
+});
+$('flow-photo-continue').addEventListener('click', () => {
+  if (!state.photo.decided) { setPhotoStatus('photoNeedChoice', true); return; }
+  goToSection('summary');
+});
+
+/* ---------- send: the established measurement save path ----------
+   "Send measurement" persists through the SAME path the wizard
+   uses (window.saveJobToFirestore in auth-guard.js): the same
+   collection (orgs/{orgId}/jobs), the same job shape (adhd.js
+   _saveCurrentJob), the same draft -> photo -> finalize lifecycle
+   with heartbeat, the same flowGate claims and createMeasurements
+   permission, so a flow measurement lands in the dashboard
+   indistinguishable from a wizard one. auth-guard.js itself is
+   index.html's page guard (it owns that page's auth redirects,
+   identity banner and header injection), so the write sequence is
+   mirrored here rather than importing the guard into this page. */
+function buildFlowJob() {
+  const c = state.dims.committed;
+  const izq = offsetResult('L'), der = offsetResult('R'), techo = offsetResult('T'), piso = offsetResult('B');
+  const dd = derivedDims();
+  return {
+    hueco: { anchoBot: c.w, altoIzq: c.h, anchoTop: dd.anchoTop, altoDer: dd.altoDer },
+    desniveles: {
+      paredIzq: izq ? izq.label : null,
+      paredDer: der ? der.label : null,
+      techo: techo ? techo.label : null,
+      piso: piso ? piso.label : null
+    },
+    paredes: {
+      izq:   { a: state.offsets.L.committed.a, b: state.offsets.L.committed.b, desnivel: izq.raw, desnivelAB: izq.signed },
+      der:   { a: state.offsets.R.committed.a, b: state.offsets.R.committed.b, desnivel: der.raw, desnivelAB: der.signed },
+      techo: { a: state.offsets.T.committed.a, b: state.offsets.T.committed.b, desnivel: techo.raw, desnivelAB: techo.signed },
+      piso:  { a: state.offsets.B.committed.a, b: state.offsets.B.committed.b, desnivel: piso.raw, desnivelAB: piso.signed }
+    },
+    // desnivelAB is end minus start along A->B; records without this marker keep the old a-b meaning
+    offsetConvention: 'end-minus-start-v1',
+    customer: resolvedCustomerName(),
+    customerId: ensureCustomerId(),
+    project: state.project ? state.project.name : '',
+    location: state.location.trim(),
+    area: state.area.trim(),
+    warnings: [],
+    notas: '',
+    annotatedPhoto: state.photo.dataUrl || null
+  };
+}
+
+/* Same helper as auth-guard.js, kept identical. */
+function dataUrlToBlob(dataUrl) {
+  const comma = dataUrl.indexOf(',');
+  const header = dataUrl.slice(0, comma);
+  const base64 = dataUrl.slice(comma + 1);
+  const mime = (header.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+async function saveFlowMeasurement(jobData) {
+  if (!state.authUser || !state.userData) throw new Error('No autenticado');
+  if (!makePermChecker(state.userData)('createMeasurements')) throw new Error('No tienes permiso para crear medidas');
+  // Las reglas exigen los claims de flowGate (fail-closed): garantizarlos antes de escribir.
+  const gate = await Promise.race([
+    ensureFlowClaims(),
+    new Promise((res) => setTimeout(() => res({ ok: false, timedOut: true }), 10000)),
+  ]);
+  if (!gate.ok) throw new Error('No se pudo verificar tu sesion, revisa tu conexion y vuelve a intentarlo.');
+  // El token en cache puede no traer claims recien acunados: forzar refresh.
+  await getIdToken(state.authUser, true);
+  const orgId = state.orgId;
+  const jobsCol = collection(db, 'orgs', orgId, 'jobs');
+
+  // 1. temp job first (finalizing:true desde el nacimiento, igual que el wizard)
+  const jobRef = await addDoc(jobsCol, {
+    ...jobData,
+    annotatedPhoto: null,
+    status: 'draft',
+    finalizing: true,
+    draftHeartbeat: serverTimestamp(),
+    installerUid: state.authUser.uid,
+    installerName: state.userData.name || state.authUser.email,
+    installerRole: state.userData.role,
+    orgId,
+    createdAt: serverTimestamp()
+  });
+  const photoPath = `annotated/${orgId}/${jobRef.id}.jpg`;
+
+  // 2. phone home every 5s while this tab is alive
+  const heartbeat = setInterval(() => {
+    updateDoc(jobRef, { draftHeartbeat: serverTimestamp() }).catch(() => {});
+  }, 5000);
+
+  try {
+    let annotatedPhoto = jobData.annotatedPhoto || null;
+    if (annotatedPhoto && annotatedPhoto.startsWith('data:image')) {
+      const blob = dataUrlToBlob(annotatedPhoto);
+      await uploadBytes(ref(storage, photoPath), blob, { contentType: blob.type || 'image/jpeg' });
+      annotatedPhoto = await getDownloadURL(ref(storage, photoPath));
+    }
+    // 3. finalize — no longer a draft
+    await updateDoc(jobRef, {
+      ...(annotatedPhoto ? { annotatedPhoto } : {}),
+      status: 'complete',
+      draftHeartbeat: deleteField(),
+      finalizing: deleteField(),
+    });
+  } catch (e) {
+    // flow died: remove the temp job + any partial upload, no orphans
+    try { await deleteDoc(jobRef); } catch (_) {}
+    try { await deleteObject(ref(storage, photoPath)); } catch (_) {}
+    throw e;
+  } finally {
+    clearInterval(heartbeat);
+  }
+  return jobRef.id;
+}
+
+$('flow-send').addEventListener('click', async () => {
+  if (state.sending) return;
+  /* Defensive: the summary is only reachable with every step done,
+     but never send a partial measurement if state disagrees. */
+  if (!(section1Done() && section2Done() && offsetsAllDone() && photoDone())) return;
+  const btn = $('flow-send');
+  const errBox = $('flow-save-error');
+  errBox.classList.remove('on');
+  errBox.textContent = '';
+  state.sending = true;
+  btn.disabled = true;
+  btn.textContent = S().sendingBtn;
+  try {
+    const jobData = buildFlowJob();
+    if (DEMO) {
+      /* Demo has no backend: keep the exact payload inspectable
+         instead of pretending a write happened. */
+      window.__flowDemoSavedJob = jobData;
+    } else {
+      await saveFlowMeasurement(jobData);
+    }
+    state.saved = true;
+    state.touched = false; // saved work is not discarded work: no exit guard
+    btn.style.display = 'none';
+    $('flow-saved-panel').classList.add('on');
+  } catch (e) {
+    errBox.textContent = S().saveErrorTitle + (e && e.message ? ': ' + e.message : '');
+    errBox.classList.add('on');
+    btn.disabled = false;
+    btn.textContent = S().sendBtn;
+  } finally {
+    state.sending = false;
+  }
+});
+$('flow-saved-dashboard').addEventListener('click', () => {
+  window.location.href = '/dashboard.html';
+});
+$('flow-saved-new').addEventListener('click', () => resetFlow());
+
+function resetFlow() {
+  state.who = null;
+  state.project = null;
+  state.customerName = '';
+  state.customerId = '';
+  state.area = '';
+  state.location = '';
+  state.locationCoords = null;
+  state.touched = false;
+  state.saved = false;
+  state.activeSection = 'details';
+  state.dims = { wWhole: '', wFrac: '0', hWhole: '', hFrac: '0', committed: null, error: false, visited: false };
+  for (const k of OFF_KEYS) state.offsets[k] = freshOffset();
+  state.photo = { dataUrl: null, decided: false };
+  $('flow-area').value = '';
+  $('flow-location').value = '';
+  $('flow-geo-status').textContent = '';
+  $('flow-w-whole').value = ''; $('flow-w-frac').value = '0';
+  $('flow-h-whole').value = ''; $('flow-h-frac').value = '0';
+  for (const k of OFF_KEYS) {
+    $('flow-off' + k + '-a-whole').value = ''; $('flow-off' + k + '-a-frac').value = '0';
+    $('flow-off' + k + '-b-whole').value = ''; $('flow-off' + k + '-b-frac').value = '0';
+    $('flow-off' + k + '-error').classList.remove('on');
+  }
+  $('flow-dims-error').classList.remove('on');
+  const pv = $('flow-photo-preview');
+  pv.style.display = 'none';
+  pv.removeAttribute('src');
+  setPhotoStatus('', false);
+  $('flow-photo-continue').style.display = 'none';
+  $('flow-save-error').classList.remove('on');
+  const send = $('flow-send');
+  send.style.display = '';
+  send.disabled = false;
+  send.textContent = S().sendBtn;
+  $('flow-saved-panel').classList.remove('on');
+  $('flow-hint').textContent = '';
+  render();
+  mountGraph();
+  scrollToForm();
+}
+
+/* user chip menu + exit guard */
+const menu = $('flow-menu');
+$('flow-chip').addEventListener('click', () => {
+  const open = menu.classList.toggle('open');
+  $('flow-chip').setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.flow-user')) {
+    menu.classList.remove('open');
+    $('flow-chip').setAttribute('aria-expanded', 'false');
+  }
+});
+$('flow-menu-settings').addEventListener('click', () => {
+  window.location.href = '/account/settings';
+});
+$('flow-menu-dashboard').addEventListener('click', () => {
+  menu.classList.remove('open');
+  if (state.touched) {
+    $('flow-guard').classList.add('open');
+  } else {
+    window.location.href = '/dashboard.html';
+  }
+});
+$('flow-guard-cancel').addEventListener('click', () => $('flow-guard').classList.remove('open'));
+$('flow-guard-go').addEventListener('click', () => { window.location.href = '/dashboard.html'; });
+$('flow-guard').addEventListener('click', (e) => {
+  if (e.target === $('flow-guard')) $('flow-guard').classList.remove('open');
+});
+
+/* ---------- views ---------- */
+function showFlow() {
+  $('flow-loading').style.display = 'none';
+  $('flow-shell').style.display = '';
+  $('flow-gate').classList.remove('on');
+  $('flow-main').style.display = '';
+  document.querySelector('.flow-rail').style.display = '';
+  render();
+  /* environment warning cards (niv-envmark.js): dev card while a dev
+   * mark is active, prod card while a prod mark is active */
+  try { if (window.NivEnvMark) window.NivEnvMark.renderRailCards(); } catch (_) { /* ignore */ }
+  requestAnimationFrame(mountGraph);
+}
+function showGate() {
+  $('flow-loading').style.display = 'none';
+  $('flow-shell').style.display = '';
+  $('flow-main').style.display = 'none';
+  document.querySelector('.flow-rail').style.display = 'none';
+  const gate = $('flow-gate');
+  gate.classList.add('on');
+  const btn = $('flow-gate-btn');
+  $('flow-gate-title').textContent = S().gateSigninTitle;
+  $('flow-gate-text').textContent = S().gateSigninText;
+  btn.textContent = S().gateSignin;
+  btn.setAttribute('href', '/login.html');
+  applyLang();
+}
+
+/* ---------- referral prefill (?project= / ?customer=) ---------- */
+function applyReferral(projectsById) {
+  const pid = params.get('project');
+  const cust = params.get('customer');
+  if (cust) { state.customerName = cust; state.touched = true; }
+  if (pid) {
+    const known = projectsById && projectsById.get(pid);
+    state.who = 'company-existing';
+    state.project = known
+      ? { id: pid, name: known.name, customer: known.customer || '' }
+      : { id: pid, name: params.get('projectName') || pid, customer: '' };
+    state.touched = true;
+  }
+}
+
+/* ---------- boot ---------- */
+async function bootDemo() {
+  applyReferral(null);
+  // Demo sessions are not paid sessions: free-state brand watermark,
+  // and the rail shows the free-version card.
+  state.planState = window.NivBrandmark ? window.NivBrandmark.apply({ tier: 'free' }) : 'free';
+  showFlow();
+  loadWatermark();
+}
+
+async function bootReal() {
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { showGate(); return; }
+    let userData = {};
+    try {
+      const us = await getDoc(doc(db, 'users', user.uid));
+      if (us.exists()) userData = us.data() || {};
+    } catch (e) { /* fail soft: empty user doc, defaults apply */ }
+    const orgId = userData.orgId || null;
+    state.authUser = user;
+    state.uid = user.uid;
+    state.userData = userData;
+    state.orgId = orgId;
+    if (orgId) {
+      try {
+        const ps = await getDocs(collection(db, 'orgs', orgId, 'projects'));
+        state.projects = ps.docs.map((d) => ({
+          id: d.id,
+          name: (d.data() && d.data().name) || d.id,
+          customer: (d.data() && d.data().customer) || ''
+        }));
+      } catch (e) { state.projects = []; }
+      state.projectsLoaded = true;
+    }
+    try {
+      const l = await resolveLang(user.uid);
+      if (l === 'es' || l === 'en') LANG = l;
+    } catch (e) { /* local chain already applied */ }
+
+    state.user = {
+      name: userData.name || userData.displayName || user.displayName || '',
+      email: user.email || userData.email || '',
+      photoURL: user.photoURL || ''
+    };
+
+    // Brand watermark (niv-brandmark.js): same three-state gate as
+    // the dashboard, off the tier/email this boot already resolved.
+    // Its return also drives the rail's free-version card.
+    state.planState = window.NivBrandmark
+      ? window.NivBrandmark.apply({ email: state.user.email, tier: userData.tier, orgId: orgId })
+      : (['ultra', 'pro', 'qgc'].includes(String(userData.tier || '').toLowerCase()) ? null : 'free');
+
+    // No channel gate anymore (beta system killed Oct 29 2026): every
+    // signed-in user gets the flow.
+    applyReferral(new Map(state.projects.map((p) => [p.id, p])));
+    showFlow();
+    loadWatermark();
+  });
+}
+
+/* ---------- environment marks: live re-render ---------- */
+try {
+  if (window.NivEnvMark) {
+    document.addEventListener('niv-envmark-change', function () {
+      try { window.NivEnvMark.renderRailCards(); } catch (_) { /* ignore */ }
+      renderPlanCard();
+    });
+  }
+} catch (_) { /* env marks unavailable: the flow runs without warning cards */ }
+
+applyLang();
+renderProgress();
+if (DEMO) bootDemo();
+else bootReal();
+</script>
+</body>
+</html>

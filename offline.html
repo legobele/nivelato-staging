@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<script src="./company-theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0e0e10">
+<title>Nivelato — Sin conexión</title>
+<meta name="description" content="Sin conexión: Nivelato necesita internet para sincronizar tus medidas. Vuelve a intentarlo cuando recuperes la señal.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="niv-dark.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: var(--niv-bg);
+    color: var(--niv-text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    gap: 14px;
+  }
+  .icon { font-size: 56px; }
+  h2 { font-size: 20px; font-weight: 700; }
+  p { font-size: 14px; color: var(--niv-text-dim); max-width: 360px; line-height: 1.6; }
+  .btn {
+    display: inline-block;
+    padding: 12px 28px;
+    background: var(--niv-accent);
+    color: #fff;
+    border: 1px solid transparent;
+    border-radius: var(--niv-pill);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    margin-top: 8px;
+  }
+  .btn:active { background: #1864ab; }
+</style>
+<link rel="stylesheet" href="./qgc-theme.css">
+<link rel="stylesheet" href="niv-minimal.css?v=1">
+</head>
+<body>
+  <!-- Offline notice page: the service worker's navigation fallback when the
+       network is down (see sw.js). Precached, so it always loads offline. -->
+  <div class="icon">📶</div>
+  <h2>Sin conexión</h2>
+  <p>Estás offline. Reconecta a internet y vuelve a intentarlo — la app se cargará de nuevo.</p>
+  <button class="btn" type="button" onclick="location.reload()">Reintentar</button>
+<script src="./press-yaoi.js"></script>
+</body>
+</html>

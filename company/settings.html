@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base href="/nivelato-staging/">
+<meta charset="UTF-8" />
+<script>
+try{var c='; '+document.cookie;var cm=c.match(/; niv-compact-sidebar=([01])(?:;|$)/);if(cm&&cm[1]==='1')document.documentElement.classList.add('niv-compact');var lm=c.match(/; nivelato-login-lang=(es|en)(?:;|$)/);if(lm)document.documentElement.lang=lm[1];}catch(e){}
+</script>
+<script src="../niv-settings.js"></script>
+<script src="../modules/shell-bridge.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#050505" />
+<link rel="manifest" href="../manifest.json" />
+<title>Nivelato - Ajustes de la compañía</title>
+<meta name="description" content="Ajustes de la compañía en Nivelato: datos del taller, miembros, roles y configuración compartida de medición y cotización.">
+<meta name="robots" content="noindex, nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../autism.css" />
+<link rel="stylesheet" href="../niv-dark.css" />
+<style>
+  /* Layout only: the shell sidebar mount point. All surfaces and controls
+     come from the niv-dark.css settings kit; no page-private colors here. */
+  #chrome-sidebar { width: 300px; flex: none; position: sticky; top: var(--niv-inset); height: calc(100vh - (2 * var(--niv-inset))); }
+  .niv-mobile-nav-toggle { display: none; }
+  @media (max-width: 900px) {
+    /* M49/m36: compact mobile nav (hamburger bar, sidebar on tap)
+       instead of the up-to-560px stacked sidebar card above the form. */
+    .niv-mobile-nav-toggle {
+      display: flex; align-items: center; gap: 10px;
+      width: calc(100% - 24px); min-height: 48px; padding: 12px 16px; margin: 12px 12px 0;
+      background: var(--niv-surface); color: var(--niv-text);
+      border: 1.5px solid var(--niv-border); border-radius: 12px;
+      font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+      box-sizing: border-box; text-align: left;
+    }
+    #chrome-sidebar { display: none; width: auto; position: static; height: min(560px, calc(100dvh - 140px)); }
+    body.niv-nav-open #chrome-sidebar { display: block; }
+  }
+  .co-note { font-size: 12px; color: var(--niv-text-dim); margin: 0 0 12px; }
+  /* items 19/20/21: second settings sidebar + one section at a time in
+     the content pane, mirroring the settings.html layout pattern. The
+     sidebar rows are the shared kit (.niv-nav / .niv-nav-btn), the same
+     design system as the main sidebar module (item 28). */
+  .settings-layout { display: flex; gap: 20px; align-items: flex-start; }
+  .co-settings-sidebar { width: 260px; flex: none; }
+  .settings-sections { flex: 1; min-width: 0; }
+  .settings-section { display: none; }
+  .settings-section.active { display: block; animation: niv-mo-view-in var(--niv-mo-view, 300ms) var(--niv-mo-ease, cubic-bezier(.22, 1, .36, 1)); }
+  #delete-requests-card { display: none; }
+  #delete-requests-card.active.co-has-requests { display: block; }
+  .mod-ico { display: inline-flex; width: 24px; height: 24px; vertical-align: -7px; margin-right: 9px; color: var(--niv-text-dim, #a7a7ad); }
+  .mod-ico svg { width: 24px; height: 24px; display: block; }
+  .mod-ico .tile { fill: currentColor; }
+  .mod-ico .glyph { fill: var(--niv-text, #f5f5f7); }
+  .niv-nav-btn:hover .mod-ico { color: var(--niv-surface, #17171a); }
+  .niv-nav-btn.active .mod-ico { color: var(--niv-accent, #fafafa); }
+  .niv-nav-btn.active .mod-ico .glyph { fill: #050505; }
+  @media (max-width: 900px) {
+    .settings-layout { flex-direction: column; }
+    .co-settings-sidebar { width: 100%; }
+    .settings-sections { width: 100%; }
+  }
+  .co-loading { color: var(--niv-text-dim); font-size: 13px; }
+  html, body { overflow-y: auto !important; }
+</style>
+<link rel="stylesheet" href="../niv-minimal.css?v=1">
+</head>
+<body>
+<button type="button" class="niv-mobile-nav-toggle" id="niv-mobile-nav-toggle" aria-expanded="false" aria-controls="chrome-sidebar"><span aria-hidden="true">&#9776;</span><span data-i18n="mobileNav">Navegación</span></button>
+<div class="niv-shell">
+<aside id="chrome-sidebar" aria-label="Nivelato sidebar"></aside>
+<div class="niv-main">
+  <a class="niv-btn-back" href="/nivelato-staging/dashboard.html?view=home" data-i18n="back">← Volver</a>
+  <h1 class="niv-page-title" data-i18n="heading">Ajustes de la compañía</h1>
+  <div class="niv-page-sub" data-i18n="sub">Configuración del taller. Solo usuarios con permiso de gestión.</div>
+  <div id="company-denied" style="display:none;" class="niv-settings-card">
+    <div class="niv-card-title" data-i18n="deniedTitle">Sin acceso</div>
+    <div class="niv-card-desc" data-i18n="deniedDesc">No tienes permiso para ver los ajustes de la compañía.</div>
+  </div>
+  <!-- m38: the form stays hidden until auth resolves and the
+       userManagement gate passes; no fully enabled form pre-auth. -->
+  <div id="company-area" style="display:none;">
+  <div class="settings-layout">
+  <aside class="co-settings-sidebar" aria-label="Ajustes">
+    <nav class="niv-nav">
+      <!-- Cross-page destinations (Usuarios, Ajustes de la compañía,
+           Mi cuenta) live ONLY in the module sidebar (#chrome-sidebar,
+           target=company). This in-page sidebar carries ONLY this
+           page's own section switches (item 21), nothing else. -->
+      <!-- Item 21: one entry per settings section, page order. -->
+      <div class="niv-nav-group">
+        <div class="niv-nav-group-title" data-i18n="navSections">Secciones</div>
+        <button type="button" class="niv-nav-btn co-sec-btn active" data-section-target="perfil" data-i18n="profileTitle">Perfil de la compañía</button>
+        <button type="button" class="niv-nav-btn co-sec-btn" data-section-target="cotizacion" data-i18n="quoteTitle">Ajustes de cotización</button>
+        <button type="button" class="niv-nav-btn co-sec-btn" data-section-target="api-2fa" data-i18n="tfaTitle">API de 2FA</button>
+        <button type="button" class="niv-nav-btn co-sec-btn" data-section-target="seguridad" data-i18n="securityTitle">Requisitos de seguridad</button>
+        <button type="button" class="niv-nav-btn co-sec-btn" data-section-target="permisos" data-i18n="permTitle">Permisos de miembros</button>
+        <button type="button" class="niv-nav-btn co-sec-btn" data-section-target="solicitudes" data-i18n="requestsTitle">Solicitudes de acceso</button>
+        <button type="button" class="niv-nav-btn co-sec-btn" id="co-nav-delete" data-section-target="eliminacion" data-i18n="deleteTitle" hidden>Solicitudes de eliminación</button>
+      </div>
+    </nav>
+  </aside>
+  <div class="settings-sections">
+
+  <div class="niv-settings-card settings-section active" id="card-company-profile" data-section-panel="perfil">
+    <div class="niv-card-title" data-i18n="profileTitle">Perfil de la compañía</div>
+    <div class="niv-card-desc" data-i18n="profileDesc">Nombre de la compañía como aparece en la app.</div>
+    <div class="niv-field"><label data-i18n="nameLabel">Nombre de la compañía</label><input id="co-name" type="text" autocomplete="off" /></div>
+    <p id="co-profile-note" class="co-note" style="display:none;" data-i18n="ownerOnlyProfile">Solo el dueño puede editar el perfil.</p>
+    <button class="niv-btn-pill niv-btn-primary" style="width:100%" id="btn-co-profile-save" onclick="saveCompanyProfile()" data-i18n="saveProfile">Guardar perfil</button>
+    <div class="niv-status-line" id="co-profile-status"></div>
+  </div>
+  <div class="niv-settings-card settings-section" id="card-quote-settings" data-section-panel="cotizacion">
+    <div class="niv-card-title" data-i18n="quoteTitle">Ajustes de cotización</div>
+    <div class="niv-card-desc" data-i18n="quoteDesc">Valores por defecto al crear cotizaciones nuevas.</div>
+    <div class="niv-field"><label data-i18n="prefixLabel">Prefijo de folio</label><input id="co-prefijo" type="text" placeholder="NIV" autocomplete="off" /></div>
+    <div class="niv-form-row">
+      <div class="niv-field"><label data-i18n="ivuLabel">Tasa de IVU (0.115 = 11.5%)</label><input id="co-tasaivu" type="number" step="0.001" min="0" /></div>
+      <div class="niv-field"><label data-i18n="validityLabel">Validez (días)</label><input id="co-validez" type="number" step="1" min="1" /></div>
+    </div>
+    <p id="co-quote-note" class="co-note" style="display:none;" data-i18n="ownerOnlyQuote">Solo el dueño puede editar los ajustes.</p>
+    <button class="niv-btn-pill niv-btn-primary" style="width:100%" id="btn-co-quote-save" onclick="saveQuoteSettings()" data-i18n="saveQuote">Guardar ajustes</button>
+    <div class="niv-status-line" id="co-quote-status"></div>
+  </div>
+  <div class="niv-settings-card settings-section" id="card-tfa-api" data-section-panel="api-2fa">
+    <div class="niv-card-title" data-i18n="tfaTitle">API de 2FA</div>
+    <div class="niv-card-desc" data-i18n="tfaDesc">Dominio o URL del API que el taller usa para el segundo factor de autenticación. Nivel de compañía, no por usuario.</div>
+    <div class="niv-field niv-field-mono"><label data-i18n="tfaUrlLabel">URL del API de 2FA</label><input id="tfa-url" type="url" placeholder="https://example.com/api/2fa" autocomplete="off" /></div>
+    <button class="niv-btn-pill niv-btn-primary" style="width:100%" id="btn-tfa-save" onclick="saveTfaApi()" data-i18n="save">Guardar</button>
+    <div class="niv-status-line" id="tfa-status"></div>
+  </div>
+  <div class="niv-settings-card settings-section" id="card-security-requirements" data-section-panel="seguridad">
+    <div class="niv-card-title" data-i18n="securityTitle">Requisitos de seguridad</div>
+    <div class="niv-card-desc" data-i18n="securityDesc">Requisitos de la compañía para sus miembros. Cada ajuste dice exactamente qué hace hoy.</div>
+    <div class="niv-setting-row">
+      <div>
+        <div class="niv-setting-label" data-i18n="req2faLabel">Exigir 2FA</div>
+        <div class="niv-setting-desc" data-i18n="req2faDesc">Exige un segundo factor a los miembros. Hoy solo queda registrado junto a la configuración del API de 2FA de arriba: ningún flujo de inicio de sesión lo verifica todavía y ningún inicio de sesión llama a esa URL.</div>
+      </div>
+      <label class="niv-switch"><input type="checkbox" id="sec-require-2fa" onchange="toggleSecurityRequirement('requireTwoFactor', this)" /><span class="track"></span></label>
+    </div>
+    <div class="niv-setting-row">
+      <div>
+        <div class="niv-setting-label" data-i18n="reqLoginLabel">Exigir notificaciones de inicio de sesión</div>
+        <div class="niv-setting-desc" data-i18n="reqLoginDesc">Registra que la compañía exige avisos de inicio de sesión. Los avisos reales siguen la preferencia personal de cada miembro (loginAlert, activada por defecto): este ajuste no anula la decisión de un miembro que la desactivó.</div>
+      </div>
+      <label class="niv-switch"><input type="checkbox" id="sec-require-login" onchange="toggleSecurityRequirement('requireLoginNotifications', this)" /><span class="track"></span></label>
+    </div>
+    <div class="niv-status-line" id="sec-status"></div>
+  </div>
+  <div class="niv-settings-card settings-section" id="card-permissions" data-section-panel="permisos">
+    <div class="niv-card-title" data-i18n="permTitle">Permisos de miembros</div>
+    <div class="niv-card-desc" data-i18n="permDesc">Gestiona las capacidades de cada miembro del taller.</div>
+    <div id="permissions-list"><p class="co-loading" data-i18n="loadingMembers">Cargando miembros…</p></div>
+    <div class="niv-saved-msg" id="perm-saved" data-i18n="permSaved">Cambios guardados</div>
+    <div class="niv-status-line" id="perm-status"></div>
+  </div>
+  <div class="niv-settings-card settings-section" id="card-requests" data-section-panel="solicitudes">
+    <div class="niv-card-title" data-i18n="requestsTitle">Solicitudes de acceso</div>
+    <div class="niv-card-desc" data-i18n="requestsDesc">Cuentas pendientes de aprobación para unirse al taller.</div>
+    <div id="requests-list"><p class="co-loading" data-i18n="loadingRequests">Cargando solicitudes…</p></div>
+    <div class="niv-status-line" id="requests-status"></div>
+  </div>
+  <div class="niv-settings-card settings-section" id="delete-requests-card" data-section-panel="eliminacion">
+    <div class="niv-card-title" data-i18n="deleteTitle">Solicitudes de eliminación</div>
+    <div class="niv-card-desc" data-i18n="deleteDesc">Usuarios que han solicitado eliminar su cuenta.</div>
+    <div id="delete-requests-list"><p class="co-loading" data-i18n="loading">Cargando…</p></div>
+    <div class="niv-status-line" id="delete-requests-status"></div>
+  </div>
+  </div><!-- /settings-sections -->
+  </div><!-- /settings-layout -->
+  </div>
+</div><!-- /niv-main -->
+</div><!-- /niv-shell -->
+<script>
+/* Company sidebar from the shell module (target=company). The module owns
+   the company head, the panel lists and the manager gate for its doors;
+   this page carries no sidebar markup of its own. No topbar module is
+   mounted: at 900px and below the sidebar is the only navigation. */
+(function () {
+  var lang = 'es';
+  try { if (window.NivSettings) lang = window.NivSettings.getLang(); } catch (e) { /* default es */ }
+  window.__coLang = lang;
+  try {
+    window.__coSidebar = window.NivShell.mountSidebar('#chrome-sidebar', {
+      target: 'company', active: 'settings', lang: lang
+    });
+  } catch (e) { window.__coSidebar = null; }
+})();
+</script>
+<script>
+/* Items 20/21: second-sidebar section navigation. One section at a
+   time in the content pane, deep-linkable by hash, mirroring the
+   settings.html showSection pattern. */
+(function () {
+  var KEYS = ['perfil', 'cotizacion', 'api-2fa', 'seguridad', 'permisos', 'solicitudes', 'eliminacion'];
+  function showCoSection(key) {
+    if (KEYS.indexOf(key) === -1) return;
+    document.querySelectorAll('[data-section-panel]').forEach(function (p) {
+      p.classList.toggle('active', p.getAttribute('data-section-panel') === key);
+    });
+    document.querySelectorAll('.co-sec-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-section-target') === key);
+    });
+    try {
+      var url = key === 'perfil' ? window.location.pathname : '#' + key;
+      window.history.replaceState(null, '', url);
+    } catch (e) {}
+  }
+  window.__coShowSection = showCoSection;
+  document.querySelectorAll('.co-sec-btn').forEach(function (b) {
+    b.addEventListener('click', function () { showCoSection(b.getAttribute('data-section-target')); });
+  });
+  var h = String(window.location.hash || '').replace(/^#/, '');
+  showCoSection(KEYS.indexOf(h) !== -1 ? h : 'perfil');
+  /* The delete-requests section exists only while requests pend: its
+     card and its nav entry appear and disappear together. */
+  window.__coSyncDeleteCard = function (has) {
+    var card = document.getElementById('delete-requests-card');
+    if (card) card.classList.toggle('co-has-requests', !!has);
+    var btn = document.getElementById('co-nav-delete');
+    if (btn) btn.hidden = !has;
+  };
+})();
+</script>
+<!-- Referrer-aware Back: owned by nav-referrer.js (loaded below), which consumes for this page under its /company/settings entry: its own one-shot key, its allowlist, .niv-btn-back. -->
+<script type="module">
+import { auth, db, centralFunctions } from '../firebase-config.js';
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-functions.js";
+const approveMemberFn = httpsCallable(centralFunctions, 'approveMember');
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
+import { getDoc, doc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
+import { makePermChecker } from '../permissions.js';
+import { PERM_DEFS, orgHasQuotes } from '../permissions.js';
+import { ensureFlowClaims } from '../geo.js';
+
+/* ------------------------------------------------------------------
+   Localization at the USER level: page chrome resolves from
+   NivSettings.getLang() and the niv:lang event (the signed-in user's
+   preference). No company language field is read for chrome, and this
+   page edits no company language field: where a company language
+   exists in the product, it only seeds NEW users at signup.
+   ------------------------------------------------------------------ */
+const STR = {
+  es: {
+    docTitle: 'Nivelato - Ajustes de la compañía', mobileNav: 'Navegación',
+    groupCompany: 'Compañía', groupAccount: 'Cuenta', myAccount: 'Mi cuenta', companyProfile: 'Ajustes de la compañía', companyTeam: 'Usuarios', navSections: 'Secciones',
+    back: '← Volver', heading: 'Ajustes de la compañía',
+    sub: 'Configuración del taller. Solo usuarios con permiso de gestión.',
+    deniedTitle: 'Sin acceso', deniedDesc: 'No tienes permiso para ver los ajustes de la compañía.',
+    profileTitle: 'Perfil de la compañía', profileDesc: 'Nombre de la compañía como aparece en la app.',
+    nameLabel: 'Nombre de la compañía', ownerOnlyProfile: 'Solo el dueño puede editar el perfil.',
+    saveProfile: 'Guardar perfil',
+    quoteTitle: 'Ajustes de cotización', quoteDesc: 'Valores por defecto al crear cotizaciones nuevas.',
+    prefixLabel: 'Prefijo de folio', ivuLabel: 'Tasa de IVU (0.115 = 11.5%)', validityLabel: 'Validez (días)',
+    ownerOnlyQuote: 'Solo el dueño puede editar los ajustes.', saveQuote: 'Guardar ajustes',
+    tfaTitle: 'API de 2FA',
+    tfaDesc: 'Dominio o URL del API que el taller usa para el segundo factor de autenticación. Nivel de compañía, no por usuario.',
+    tfaUrlLabel: 'URL del API de 2FA', save: 'Guardar',
+    securityTitle: 'Requisitos de seguridad',
+    securityDesc: 'Requisitos de la compañía para sus miembros. Cada ajuste dice exactamente qué hace hoy.',
+    req2faLabel: 'Exigir 2FA',
+    req2faDesc: 'Exige un segundo factor a los miembros. Hoy solo queda registrado junto a la configuración del API de 2FA de arriba: ningún flujo de inicio de sesión lo verifica todavía y ningún inicio de sesión llama a esa URL.',
+    reqLoginLabel: 'Exigir notificaciones de inicio de sesión',
+    reqLoginDesc: 'Registra que la compañía exige avisos de inicio de sesión. Los avisos reales siguen la preferencia personal de cada miembro (loginAlert, activada por defecto): este ajuste no anula la decisión de un miembro que la desactivó.',
+    permTitle: 'Permisos de miembros', permDesc: 'Gestiona las capacidades de cada miembro del taller.',
+    loadingMembers: 'Cargando miembros…', permSaved: 'Cambios guardados',
+    requestsTitle: 'Solicitudes de acceso', requestsDesc: 'Cuentas pendientes de aprobación para unirse al taller.',
+    loadingRequests: 'Cargando solicitudes…', noRequests: 'No hay solicitudes pendientes.',
+    approve: 'Aprobar', reject: 'Rechazar',
+    deleteTitle: 'Solicitudes de eliminación', deleteDesc: 'Usuarios que han solicitado eliminar su cuenta.',
+    loading: 'Cargando…', noDeleteRequests: 'No hay solicitudes de eliminación pendientes.',
+    deleteAccountBtn: 'Eliminar cuenta', requestedOn: 'Solicitado',
+    noName: 'Sin nombre',
+    role_owner: 'Dueño / Admin', role_cotizador: 'Cotizador', role_supervisor: 'Supervisor', role_medidor: 'Técnico medidor',
+    profileSaved: 'Perfil guardado.', profileReadErr: 'No se pudo leer el perfil: ', profileSaveErr: 'No se pudo guardar: ',
+    unknownErr: 'error desconocido', nameEmpty: 'El nombre no puede estar vacío.',
+    quoteSaved: 'Ajustes guardados.', quoteReadErr: 'No se pudieron leer los ajustes: ', quoteSaveErr: 'No se pudo guardar: ',
+    ivuErr: 'La tasa de IVU debe ser 0 o más (0.115 = 11.5%).', validityErr: 'La validez debe ser al menos 1 día.',
+    tfaSaved: 'API de 2FA guardada.', tfaSaveErr: 'No se pudo guardar. Intenta de nuevo.', tfaUrlErr: 'La URL debe empezar con https://',
+    secSaved: 'Requisito guardado.', secSaveErr: 'No se pudo guardar el requisito. Intenta de nuevo.',
+    permSaveErr: 'Error al guardar permiso: ', approveErr: 'Error al aprobar: ', rejectErr: 'Error al rechazar: ',
+    processErr: 'Error: ',
+    rejectConfirm: '¿Rechazar a este usuario? Su cuenta será eliminada.',
+    deleteRejectConfirm: '¿Rechazar esta solicitud? La cuenta permanecerá activa.',
+    deleteApproveConfirm: '¿Eliminar permanentemente esta cuenta? Se borrarán su perfil, sus mediciones y su acceso. Esta acción NO se puede deshacer.',
+    missingProfile: 'No encontramos tu perfil de usuario. Vuelve a iniciar sesión para repararlo.'
+  },
+  en: {
+    docTitle: 'Nivelato - Company settings', mobileNav: 'Navigation',
+    groupCompany: 'Company', groupAccount: 'Account', myAccount: 'My account', companyProfile: 'Company settings', companyTeam: 'Users', navSections: 'Sections',
+    back: '← Back', heading: 'Company settings',
+    sub: 'Shop configuration. Only users with the management permission.',
+    deniedTitle: 'No access', deniedDesc: 'You do not have permission to view company settings.',
+    profileTitle: 'Company profile', profileDesc: 'Company name as it appears in the app.',
+    nameLabel: 'Company name', ownerOnlyProfile: 'Only the owner can edit the profile.',
+    saveProfile: 'Save profile',
+    quoteTitle: 'Quote settings', quoteDesc: 'Defaults used when creating new quotes.',
+    prefixLabel: 'Folio prefix', ivuLabel: 'IVU rate (0.115 = 11.5%)', validityLabel: 'Validity (days)',
+    ownerOnlyQuote: 'Only the owner can edit these settings.', saveQuote: 'Save settings',
+    tfaTitle: '2FA API',
+    tfaDesc: 'Domain or URL of the API the shop uses for the authentication second factor. Company level, not per user.',
+    tfaUrlLabel: '2FA API URL', save: 'Save',
+    securityTitle: 'Security requirements',
+    securityDesc: 'Company requirements for its members. Each setting says exactly what it does today.',
+    req2faLabel: 'Require 2FA',
+    req2faDesc: 'Require a second factor for members. Today this is only recorded alongside the 2FA API configuration above: no sign-in flow checks it yet and no sign-in calls that URL.',
+    reqLoginLabel: 'Require sign-in notifications',
+    reqLoginDesc: 'Records that the company requires sign-in alerts. Actual alerts still follow each member personal preference (loginAlert, on by default): this setting does not override a member who turned it off.',
+    permTitle: 'Member permissions', permDesc: 'Manage the capabilities of each shop member.',
+    loadingMembers: 'Loading members…', permSaved: 'Changes saved',
+    requestsTitle: 'Access requests', requestsDesc: 'Accounts pending approval to join the shop.',
+    loadingRequests: 'Loading requests…', noRequests: 'No pending requests.',
+    approve: 'Approve', reject: 'Reject',
+    deleteTitle: 'Deletion requests', deleteDesc: 'Users who have asked to delete their account.',
+    loading: 'Loading…', noDeleteRequests: 'No pending deletion requests.',
+    deleteAccountBtn: 'Delete account', requestedOn: 'Requested',
+    noName: 'No name',
+    role_owner: 'Owner / Admin', role_cotizador: 'Quoter', role_supervisor: 'Supervisor', role_medidor: 'Measurement tech',
+    profileSaved: 'Profile saved.', profileReadErr: 'Could not read the profile: ', profileSaveErr: 'Could not save: ',
+    unknownErr: 'unknown error', nameEmpty: 'The name cannot be empty.',
+    quoteSaved: 'Settings saved.', quoteReadErr: 'Could not read the settings: ', quoteSaveErr: 'Could not save: ',
+    ivuErr: 'The IVU rate must be 0 or more (0.115 = 11.5%).', validityErr: 'Validity must be at least 1 day.',
+    tfaSaved: '2FA API saved.', tfaSaveErr: 'Could not save. Try again.', tfaUrlErr: 'The URL must start with https://',
+    secSaved: 'Requirement saved.', secSaveErr: 'Could not save the requirement. Try again.',
+    permSaveErr: 'Error saving permission: ', approveErr: 'Error approving: ', rejectErr: 'Error rejecting: ',
+    processErr: 'Error: ',
+    rejectConfirm: 'Reject this user? Their account will be deleted.',
+    deleteRejectConfirm: 'Reject this request? The account will stay active.',
+    deleteApproveConfirm: 'Permanently delete this account? Their profile, measurements and access will be erased. This action CANNOT be undone.',
+    missingProfile: 'We could not find your user profile. Sign in again to repair it.'
+  }
+};
+/* PERM_DEFS labels ship in Spanish from permissions.js; English pairs live here. */
+const PERM_LABELS_EN = {
+  viewDashboard: 'View dashboard', createMeasurements: 'Create measurements',
+  viewOwnMeasurements: 'View my measurements', editOwnMeasurements: 'Edit my measurements',
+  viewOthersMeasurements: 'View others measurements', editOthersMeasurements: 'Edit others measurements',
+  managePriceList: 'Manage price list', createQuotes: 'Create quotes',
+  approveQuotes: 'Approve quotes', userManagement: 'User management'
+};
+let currentLang = (window.__coLang === 'en' || window.__coLang === 'es') ? window.__coLang : 'es';
+const t = (key) => (STR[currentLang] && STR[currentLang][key]) || STR.es[key] || key;
+let _listsLoaded = false;
+
+function applyLang(lang) {
+  if (lang !== 'es' && lang !== 'en') return;
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  document.title = t('docTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+  if (window.__coSidebar && window.__coSidebar.setLang) { try { window.__coSidebar.setLang(lang); } catch (_) {} }
+  if (_listsLoaded) { renderPermissions(); renderRequests(); renderDeleteRequests(); }
+}
+document.addEventListener('niv:lang', (e) => { if (e && e.detail) applyLang(e.detail.lang); });
+/* M19: apply the stored language at page init, before auth resolves.
+   currentLang comes from the NivSettings chain (cookie/localStorage)
+   via the classic boot script above, so an EN preference paints the
+   page (title included) in English from the start instead of waiting
+   for onAuthStateChanged and the userManagement gate. The post-auth
+   applyLang(currentLang) call below stays as the reconciliation. */
+applyLang(currentLang);
+
+let currentUser = null;
+let currentUserData = null;
+let orgMembers = [];
+let _can = () => false;
+const escapeHtml = (s) => String(s ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+let _companyOrgId = null;
+const _isOwner = () => !!(currentUserData && currentUserData.role === 'owner');
+
+/* Button safety: one in-flight registry for every action on the page.
+   A second press while an action runs is a no-op, controls stay disabled
+   until the action settles, and failures surface in a status line
+   instead of blocking the page. */
+const _inFlight = new Set();
+function beginAction(key, btn) {
+  if (_inFlight.has(key)) return false;
+  _inFlight.add(key);
+  if (btn) btn.disabled = true;
+  return true;
+}
+function endAction(key, btn) {
+  _inFlight.delete(key);
+  if (btn) btn.disabled = false;
+}
+function setCardButtons(card, disabled) {
+  if (!card) return;
+  card.querySelectorAll('button').forEach(b => { b.disabled = disabled; });
+}
+
+function coStatus(elId, kind, text) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.className = 'niv-status-line ' + kind;
+  el.textContent = text;
+}
+
+async function loadCompanyProfile() {
+  const owner = _isOwner();
+  try {
+    const snap = await getDoc(doc(db, 'orgs', _companyOrgId));
+    document.getElementById('co-name').value = snap.exists() ? (snap.data().name || '') : '';
+  } catch (e) {
+    coStatus('co-profile-status', 'err', t('profileReadErr') + (e.message || t('unknownErr')));
+  }
+  if (!owner) {
+    document.getElementById('co-name').disabled = true;
+    document.getElementById('btn-co-profile-save').style.display = 'none';
+    document.getElementById('co-profile-note').style.display = 'block';
+  }
+}
+
+window.saveCompanyProfile = async () => {
+  const btn = document.getElementById('btn-co-profile-save');
+  if (!beginAction('profile-save', btn)) return;
+  try {
+    const name = document.getElementById('co-name').value.trim();
+    if (!name) { coStatus('co-profile-status', 'err', t('nameEmpty')); return; }
+    // las reglas solo permiten al dueño actualizar el doc de la org
+    await updateDoc(doc(db, 'orgs', _companyOrgId), { name });
+    coStatus('co-profile-status', 'ok', t('profileSaved'));
+  } catch (e) {
+    coStatus('co-profile-status', 'err', t('profileSaveErr') + (e.message || t('unknownErr')));
+  } finally {
+    endAction('profile-save', btn);
+  }
+};
+
+async function loadQuoteSettings() {
+  const owner = _isOwner();
+  try {
+    const snap = await getDoc(doc(db, 'companies', _companyOrgId));
+    const ajustes = (snap.exists() && snap.data().ajustes) || {};
+    document.getElementById('co-prefijo').value = ajustes.prefijoFolio || '';
+    document.getElementById('co-tasaivu').value = ajustes.tasaIVU != null ? ajustes.tasaIVU : 0.115;
+    document.getElementById('co-validez').value = ajustes.validezDias != null ? ajustes.validezDias : 30;
+  } catch (e) {
+    coStatus('co-quote-status', 'err', t('quoteReadErr') + (e.message || t('unknownErr')));
+  }
+  if (!owner) {
+    ['co-prefijo', 'co-tasaivu', 'co-validez'].forEach(id => { document.getElementById(id).disabled = true; });
+    document.getElementById('btn-co-quote-save').style.display = 'none';
+    document.getElementById('co-quote-note').style.display = 'block';
+  }
+}
+
+window.saveQuoteSettings = async () => {
+  const btn = document.getElementById('btn-co-quote-save');
+  if (!beginAction('quote-save', btn)) return;
+  try {
+    const prefijo = document.getElementById('co-prefijo').value.trim();
+    const tasa = Number(document.getElementById('co-tasaivu').value);
+    const validez = Math.round(Number(document.getElementById('co-validez').value));
+    if (!Number.isFinite(tasa) || tasa < 0) { coStatus('co-quote-status', 'err', t('ivuErr')); return; }
+    if (!Number.isFinite(validez) || validez < 1) { coStatus('co-quote-status', 'err', t('validityErr')); return; }
+    // notación de puntos: no pisa otros campos que pueda tener ajustes
+    await updateDoc(doc(db, 'companies', _companyOrgId), {
+      'ajustes.prefijoFolio': prefijo,
+      'ajustes.tasaIVU': tasa,
+      'ajustes.validezDias': validez,
+    });
+    coStatus('co-quote-status', 'ok', t('quoteSaved'));
+  } catch (e) {
+    coStatus('co-quote-status', 'err', t('quoteSaveErr') + (e.message || t('unknownErr')));
+  } finally {
+    endAction('quote-save', btn);
+  }
+};
+
+/* The 2FA API config and the security requirements live on the same org
+   doc (orgs/{orgId}): twoFactorApiUrl plus the requirement flags
+   requireTwoFactor and requireLoginNotifications, loaded in one read. */
+async function loadTfaApi(orgId) {
+  try {
+    const snap = await getDoc(doc(db, 'orgs', orgId));
+    const data = snap.data() || {};
+    document.getElementById('tfa-url').value = data.twoFactorApiUrl || '';
+    document.getElementById('sec-require-2fa').checked = data.requireTwoFactor === true;
+    document.getElementById('sec-require-login').checked = data.requireLoginNotifications === true;
+  } catch (_) { /* best effort */ }
+}
+
+function tfaStatus(kind, text) { coStatus('tfa-status', kind, text); }
+
+window.saveTfaApi = async () => {
+  const btn = document.getElementById('btn-tfa-save');
+  if (!beginAction('tfa-save', btn)) return;
+  try {
+    const url = document.getElementById('tfa-url').value.trim();
+    if (url && !/^https?:\/\//i.test(url)) {
+      tfaStatus('err', t('tfaUrlErr'));
+      return;
+    }
+    await updateDoc(doc(db, 'orgs', currentUserData.orgId), { twoFactorApiUrl: url });
+    tfaStatus('ok', t('tfaSaved'));
+  } catch (e) {
+    console.error('[Nivelato] save 2FA API failed:', e);
+    tfaStatus('err', t('tfaSaveErr'));
+  } finally {
+    endAction('tfa-save', btn);
+  }
+};
+
+/* Requisitos de seguridad: each toggle writes its flag on orgs/{orgId},
+   next to the config it extends. Neither flag has an enforcement point
+   in the codebase today (see the honest copy on each row): the write is
+   the whole behavior, failures revert the toggle and surface here. */
+window.toggleSecurityRequirement = async (field, el) => {
+  const key = 'sec:' + field;
+  if (!beginAction(key, null)) { el.checked = !el.checked; return; }
+  el.disabled = true;
+  try {
+    await updateDoc(doc(db, 'orgs', _companyOrgId), { [field]: el.checked });
+    coStatus('sec-status', 'ok', t('secSaved'));
+  } catch (e) {
+    console.error('[Nivelato] save security requirement failed:', e);
+    el.checked = !el.checked;
+    coStatus('sec-status', 'err', t('secSaveErr'));
+  } finally {
+    el.disabled = false;
+    endAction(key, null);
+  }
+};
+
+async function loadOrgMembers(orgId) {
+  const q = query(collection(db, 'users'), where('orgId', '==', orgId));
+  const snap = await getDocs(q);
+  orgMembers = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+}
+
+function renderPermissions() {
+  const container = document.getElementById('permissions-list');
+  // orgs sin quoting (QGC): los permisos de precios/cotizaciones no se muestran
+  const visiblePerms = orgHasQuotes(currentUserData) ? PERM_DEFS : PERM_DEFS.filter(p => !['managePriceList', 'createQuotes', 'approveQuotes'].includes(p.key));
+  container.innerHTML = orgMembers.map(m => {
+    const perms = m.permissions || {};
+    const roleLabel = t('role_' + m.role) !== ('role_' + m.role) ? t('role_' + m.role) : (m.role || '-');
+    return `
+      <div class="niv-perm-member" data-uid="${escapeHtml(m.uid)}">
+        <div class="niv-perm-member-header">${escapeHtml(m.name) || escapeHtml(t('noName'))} <span class="niv-perm-member-role">${escapeHtml(roleLabel)}</span></div>
+        <div class="niv-perm-grid">
+          ${visiblePerms.map(p => `
+            <label>
+              <input type="checkbox" class="perm-check" data-perm="${p.key}" ${!!perms[p.key] ? 'checked' : ''} ${(m.role === 'owner' || (currentUser && m.uid === currentUser.uid)) ? 'disabled' : ''} />
+              ${escapeHtml(currentLang === 'en' ? (PERM_LABELS_EN[p.key] || p.label) : p.label)}
+            </label>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.perm-check:not([disabled])').forEach(cb => {
+    cb.addEventListener('change', async (e) => {
+      const memberEl = e.target.closest('.niv-perm-member');
+      const uid = memberEl.dataset.uid;
+      const permKey = e.target.dataset.perm;
+      const checked = e.target.checked;
+      const key = 'perm:' + uid + ':' + permKey;
+      if (!beginAction(key, null)) { e.target.checked = !checked; return; }
+      e.target.disabled = true;
+      try {
+        const userRef = doc(db, 'users', uid);
+        await updateDoc(userRef, { [`permissions.${permKey}`]: checked });
+        const saved = document.getElementById('perm-saved');
+        saved.classList.add('show');
+        setTimeout(() => saved.classList.remove('show'), 2500);
+      } catch(err) {
+        coStatus('perm-status', 'err', t('permSaveErr') + err.message);
+        e.target.checked = !checked; // revert
+      } finally {
+        e.target.disabled = false;
+        endAction(key, null);
+      }
+    });
+  });
+}
+
+function renderRequests() {
+  const container = document.getElementById('requests-list');
+  const pending = orgMembers.filter(m => m.disabled === true);
+  if (pending.length === 0) {
+    container.innerHTML = '<p class="co-loading">' + escapeHtml(t('noRequests')) + '</p>';
+    return;
+  }
+  container.innerHTML = pending.map(m => `
+    <div class="niv-request-card" data-uid="${escapeHtml(m.uid)}">
+      <div>
+        <div class="niv-request-name">${escapeHtml(m.name) || escapeHtml(t('noName'))}</div>
+        <div class="niv-request-email">${escapeHtml(m.email) || ''}</div>
+      </div>
+      <div class="niv-request-actions">
+        <button class="niv-btn-sm approve" onclick="approveRequest('${escapeHtml(m.uid)}', this)">${escapeHtml(t('approve'))}</button>
+        <button class="niv-btn-sm reject" onclick="rejectRequest('${escapeHtml(m.uid)}', this)">${escapeHtml(t('reject'))}</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadRequests(orgId) { renderRequests(); }
+
+window.approveRequest = async (uid, btn) => {
+  const card = btn ? btn.closest('.niv-request-card') : document.querySelector(`.niv-request-card[data-uid="${uid}"]`);
+  if (!beginAction('approve:' + uid, null)) return;
+  setCardButtons(card, true);
+  try {
+    const m = orgMembers.find(x => x.uid === uid);
+    // Approvals reserve a member-cap seat inside a transaction, so they
+    // run in the approveMember callable; the rules pin blocks clients
+    // from flipping disabled -> false directly. The callable also applies
+    // any pending invite (role + permission overrides) for this member.
+    await approveMemberFn({ uid });
+    if (card) card.remove();
+    if (m) {
+      m.disabled = false;
+    }
+    if (currentUserData && currentUserData.orgId) await loadOrgMembers(currentUserData.orgId);
+    renderPermissions();
+    if (!document.querySelector('#requests-list .niv-request-card')) renderRequests();
+  } catch(e) {
+    coStatus('requests-status', 'err', t('approveErr') + e.message);
+    setCardButtons(card, false);
+  } finally {
+    endAction('approve:' + uid, null);
+  }
+};
+
+window.rejectRequest = async (uid, btn) => {
+  if (!confirm(t('rejectConfirm'))) return;
+  const card = btn ? btn.closest('.niv-request-card') : document.querySelector(`.niv-request-card[data-uid="${uid}"]`);
+  if (!beginAction('reject:' + uid, null)) return;
+  setCardButtons(card, true);
+  try {
+    // For real rejection we'd delete the user doc; for now just disable permanently
+    await updateDoc(doc(db, 'users', uid), { disabled: 'rejected' });
+    if (card) card.remove();
+    if (!document.querySelector('#requests-list .niv-request-card')) renderRequests();
+  } catch(e) {
+    coStatus('requests-status', 'err', t('rejectErr') + e.message);
+    setCardButtons(card, false);
+  } finally {
+    endAction('reject:' + uid, null);
+  }
+};
+
+function renderDeleteRequests() {
+  const container = document.getElementById('delete-requests-list');
+  const drs = orgMembers.filter(m => !!m.deleteRequestedAt);
+  window.__coSyncDeleteCard(drs.length > 0);
+  if (drs.length === 0) {
+    container.innerHTML = '<p class="co-loading">' + escapeHtml(t('noDeleteRequests')) + '</p>';
+    return;
+  }
+  const locale = currentLang === 'en' ? 'en-US' : 'es-PR';
+  container.innerHTML = drs.map(m => `
+    <div class="niv-request-card" data-uid="${escapeHtml(m.uid)}">
+      <div>
+        <div class="niv-request-name">${escapeHtml(m.name) || escapeHtml(t('noName'))}</div>
+        <div class="niv-request-email">${escapeHtml(m.email) || ''} · ${escapeHtml(t('requestedOn'))} ${escapeHtml(new Date(m.deleteRequestedAt).toLocaleDateString(locale))}</div>
+      </div>
+      <div class="niv-request-actions">
+        <button class="niv-btn-sm approve" onclick="processDeleteRequest('${escapeHtml(m.uid)}', true, this)">${escapeHtml(t('deleteAccountBtn'))}</button>
+        <button class="niv-btn-sm reject" onclick="processDeleteRequest('${escapeHtml(m.uid)}', false, this)">${escapeHtml(t('reject'))}</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadDeleteRequests() { renderDeleteRequests(); }
+
+window.processDeleteRequest = async (uid, approved, btn) => {
+  if (!approved && !confirm(t('deleteRejectConfirm'))) return;
+  if (approved && !confirm(t('deleteApproveConfirm'))) return;
+  const card = btn ? btn.closest('.niv-request-card') : document.querySelector(`#delete-requests-list .niv-request-card[data-uid="${uid}"]`);
+  const key = 'delete:' + uid;
+  if (!beginAction(key, null)) return;
+  setCardButtons(card, true);
+  try {
+    if (approved) {
+      // Admin approval: stamps deleteApprovedAt. The processAccountDeletion
+      // Cloud Function watches that flag and performs the actual wipe
+      // (profile doc, jobs + photos, Firebase Auth account). Clients can
+      // never delete user docs directly (firestore.rules: allow delete: false).
+      await updateDoc(doc(db, 'users', uid), { deleteApprovedAt: new Date().toISOString() });
+    } else {
+      // Reject: clear the request, the account stays active.
+      await updateDoc(doc(db, 'users', uid), { deleteRequestedAt: null });
+    }
+    if (card) card.remove();
+    if (!document.querySelector('#delete-requests-list .niv-request-card')) {
+      window.__coSyncDeleteCard(false);
+      document.getElementById('delete-requests-list').innerHTML = '<p class="co-loading">' + escapeHtml(t('noDeleteRequests')) + '</p>';
+    }
+  } catch(e) {
+    coStatus('delete-requests-status', 'err', t('processErr') + e.message);
+    setCardButtons(card, false);
+    window.__coSyncDeleteCard(true);
+  } finally {
+    endAction(key, null);
+  }
+};
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href); return; }
+  try { await ensureFlowClaims(); } catch (_) { /* fails soft */ }
+  if (window.applyCompanyThemeFromAuth) { try { window.applyCompanyThemeFromAuth(auth); } catch (_) {} }
+  currentUser = user;
+  import('./../presence.js').then(m => m.startPresence(user.uid)).catch(() => {});
+  const userSnap = await getDoc(doc(db, 'users', user.uid));
+  if (window.applyCompanyTheme) { try { window.applyCompanyTheme(userSnap.data()); } catch (_) {} }
+  if (!userSnap.exists()) {
+    alert(t('missingProfile'));
+    window.location.href = 'https://login.nivelatolabs.com/?missingProfile=1';
+    return;
+  }
+  currentUserData = userSnap.data();
+  _can = makePermChecker(currentUserData);
+  const orgId = currentUserData.orgId;
+  _companyOrgId = orgId;
+
+  // Company settings require userManagement. Non-managers get bounced.
+  if (!_can('userManagement')) {
+    document.getElementById('company-area').style.display = 'none';
+    document.getElementById('company-denied').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('company-area').style.display = '';
+  applyLang(currentLang);
+  await loadOrgMembers(orgId);
+  _listsLoaded = true;
+  renderPermissions();
+  await loadRequests(orgId);
+  await loadDeleteRequests();
+  await loadTfaApi(orgId);
+  await loadCompanyProfile();
+  if (!orgHasQuotes(currentUserData)) {
+    document.getElementById('card-quote-settings').style.display = 'none';
+  } else {
+    await loadQuoteSettings();
+  }
+  // The sidebar module owns the company head now (name, avatar, version):
+  // it reads the org doc itself, so this page no longer fills it in.
+});
+
+</script>
+
+<script>
+  /* M49: compact mobile nav toggle (see the <=900px CSS in this page).
+     Desktop never shows the button; on mobile it expands/collapses the
+     settings sidebar host. */
+  (function () {
+    var btn = document.getElementById('niv-mobile-nav-toggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var open = document.body.classList.toggle('niv-nav-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  })();
+</script>
+<script src="../nav-referrer.js"></script>
+</body>
+</html>

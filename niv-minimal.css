@@ -1,0 +1,30 @@
+/* Nivelato minimal layer: loads after niv-dark.css. Matches bnjlebron.com. Chrome only; graph/canvas untouched. */
+:root{
+  --niv-bg:#0a0a0a;--niv-surface:#0a0a0a;--niv-surface-2:#111;
+  --niv-border:#2a2a2a;--niv-border-soft:#1f1f1f;
+  --niv-text:#ededed;--niv-text-dim:#a8a8a8;--niv-accent:#ededed;
+  --niv-radius:0px;--niv-pill:0px;
+  --niv-font-display:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --niv-glass:none;--niv-glass-edge:none;--niv-glass-shadow:none;
+}
+html,body{background:#0a0a0a!important;color:#a8a8a8;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif!important;font-style:normal}
+h1,h2,h3,h4,.brand{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif!important;font-style:normal!important;font-stretch:normal!important;font-weight:600!important;letter-spacing:0!important;color:#ededed}
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important}
+:where(a){color:#ededed;text-decoration-color:#444}
+:where(button,.btn,[class*="btn"],[class*="button"],input[type=submit]){border-radius:0!important;background:transparent!important;color:#ededed!important;border:0!important;border-bottom:1px solid #ededed!important;padding-left:0!important;padding-right:0!important;font-weight:600}
+:where(button,.btn):hover{border-bottom-color:#fff!important}
+:where(button:disabled){color:#6b6b6b!important;border-bottom-color:#2a2a2a!important}
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){background:transparent!important;border:0!important;border-bottom:1px solid #2a2a2a!important;border-radius:0!important;color:#ededed!important;outline:0!important}
+:where(input,select,textarea):focus{border-bottom-color:#ededed!important}
+:where(.card,[class*="card"],[class*="panel"],[class*="modal"],[class*="glass"],aside,nav,header,footer){background:transparent!important;border-radius:0!important;border-color:#1f1f1f!important}
+::placeholder{color:#4a4a4a!important}
+/* login */
+.mtn-backdrop,.photo-credit,.brand-logo-box,[class*="grain"],[class*="vignette"]{display:none!important}
+.split-card,.card{border:0!important;background:transparent!important;max-width:520px;margin-left:auto;margin-right:auto}
+.brand-panel{background:transparent!important;border:0!important;text-align:left!important}
+.account-row,[class*="account-"]:not(.account-avatar):not(.account-avatar-logo){border-radius:0!important;background:transparent!important}
+.account-avatar,.account-avatar img{border-radius:0!important}
+.pane-motif,.entry-claim,.corner-label,.variant-mark,.brand-logo-box{display:none!important}
+.variant-wordmark,.logo{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif!important;font-style:normal!important;font-stretch:normal!important;font-weight:600!important;letter-spacing:0!important;color:#ededed!important;text-transform:none!important}
+.app-name,.tagline,.info{background:transparent!important;color:#a8a8a8!important;border:0!important}
+.site-header{position:static!important;padding:36px 24px 0!important}

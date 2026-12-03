@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0e0e10" />
+<link rel="icon" href="/nivelato-staging/icon-192.png" />
+<title>Nivelato - Sidebar</title>
+<meta name="robots" content="noindex, nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/nivelato-staging/niv-dark.css" />
+<style>
+  /* Module chrome: the iframe document is exactly one floating card.
+     The host owns placement and inset; the card fills the iframe box. */
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--niv-bg);
+    color: var(--niv-text);
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  .niv-mod-side {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden; /* scrolling lives in .niv-mod-scroll, not the card */
+  }
+  /* Internal scroll region (company target at fixed height). Thin
+     scrollbar treatment matching the topbar tab strip in niv-dark.css
+     consumers (scrollbar-width plus a themed webkit thumb). */
+  .niv-mod-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-top: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--niv-border) transparent;
+  }
+  .niv-mod-scroll::-webkit-scrollbar { width: 8px; }
+  .niv-mod-scroll::-webkit-scrollbar-thumb {
+    background: var(--niv-surface-2);
+    border: 1px solid var(--niv-border-soft);
+    border-radius: 999px;
+  }
+  .niv-mod-scroll::-webkit-scrollbar-track { background: transparent; }
+  /* User target: the card is content sized and the host iframe grows via
+     niv:resize, so no inner scrollbar is wanted there. */
+  body[data-target="user"] .niv-mod-scroll { overflow-y: visible; }
+
+  /* Nav icons: the dashboard panel treatment. The tile takes a theme
+     token (currentColor on the wrapper), the glyph sits at full text
+     brightness on it, and the active item flips the tile to the accent
+     token with a near-black glyph, so tile and glyph invert together.
+     No per item hardcoded colors. */
+  .mod-ico {
+    display: inline-flex;
+    width: 24px; height: 24px;
+    vertical-align: -7px;
+    margin-right: 8px;
+    color: var(--niv-surface-2);
+    flex: none;
+  }
+  .mod-ico svg { width: 24px; height: 24px; display: block; }
+  .mod-ico .tile { fill: currentColor; }
+  .mod-ico .glyph { fill: var(--niv-text); transition: fill var(--niv-mo-micro, 160ms) var(--niv-mo-ease, cubic-bezier(.22, 1, .36, 1)); }
+  .niv-nav-btn:hover .mod-ico { color: var(--niv-surface); }
+  .niv-nav-btn.active .mod-ico { color: var(--niv-accent); }
+  .niv-nav-btn.active .mod-ico .glyph { fill: #050505; }
+  .mod-nav-label { display: inline; }
+
+  /* Panel list sections (Proyectos, Clientes, Medidas): same component
+     classes as the dashboard floating panel in niv-dark.css, plus the
+     per section collapse rules and chevron that today live only in
+     dashboard.html inline CSS. Present at every viewport width: no
+     media query hides or reorders them. */
+  .niv-mod-lists { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; }
+  #side-shell .niv-mod-lists { margin-top: 16px; margin-bottom: 0; }
+  .niv-panel-sec-title { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .niv-sec-chev {
+    margin-left: auto; width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--niv-border-soft);
+    background: transparent; color: var(--niv-text-dim);
+    font-size: 12px; line-height: 1; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    transition: transform var(--niv-mo-micro, 160ms) var(--niv-mo-ease, cubic-bezier(.22, 1, .36, 1));
+  }
+  .niv-sec-chev:hover { color: var(--niv-text); }
+  .niv-panel-sec.sec-collapsed .niv-sec-chev { transform: rotate(-90deg); }
+  .niv-panel-sec.sec-collapsed .niv-sec-body { display: none; }
+  .niv-snav-projects-body { display: none; }
+  .niv-snav-projects-body.open { display: block; }
+
+  /* Compact density (niv-compact-sidebar cookie or storage key = 1):
+     same card, tighter rhythm. The dashboard shell keeps its own rail
+     behavior; inside this module compact only densifies the card. */
+  body.niv-mod-compact .niv-mod-side { padding: 20px 12px; gap: 8px; }
+  body.niv-mod-compact .niv-nav-btn { padding: 12px 12px; }
+  body.niv-mod-compact .niv-nav { gap: 8px; }
+  body.niv-mod-compact .niv-nav-group { gap: 8px; }
+
+
+  /* Drag and drop (niv-drag.js host layer): measure rows are drag
+     sources, project rows and the drag only new project box are drop
+     zones. Highlight state is painted here on host command
+     (niv:draghover); geometry is reported to the host, which owns the
+     pointer, the ghost and the write. */
+  .niv-panel-item[data-measure-id] { cursor: grab; touch-action: none; }
+  .niv-panel-item.niv-drag-src { opacity: 0.45; }
+  .niv-panel-item.niv-drag-hover, .niv-drag-new.niv-drag-hover {
+    background: var(--niv-surface-2);
+    outline: 2px solid var(--niv-accent);
+    outline-offset: -2px;
+  }
+  .niv-drag-new {
+    display: none;
+    align-items: center; justify-content: center; gap: 8px;
+    margin-top: 8px; padding: 12px 12px;
+    border: 1.5px dashed var(--niv-border);
+    border-radius: 10px;
+    color: var(--niv-text-dim);
+    font-size: 13px; font-weight: 600;
+    text-align: center;
+  }
+  body.niv-drag-active .niv-drag-new { display: flex; }
+
+  /* Row context menus (v1.1): the "..." affordance is a real button
+     opening a small menu with per-row actions. */
+  .dots {
+    flex: none;
+    /* p2: 44px touch target, matching the shared .dots hitbox in
+       niv-dark.css (rows grow to meet it). */
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: transparent;
+    border: none;
+    color: var(--niv-text-dim, #a8a8b0);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    line-height: 1;
+  }
+  .dots:hover { background: var(--niv-surface-2, #16161a); color: var(--niv-text, #fafafa); }
+  .row-menu {
+    position: fixed;
+    z-index: 1000;
+    min-width: 180px;
+    background: var(--niv-surface, #0e0e10);
+    border: 1px solid var(--niv-border, rgba(255,255,255,0.28));
+    border-radius: 12px;
+    box-shadow: 0 10px 34px rgba(0,0,0,0.5);
+    padding: 8px;
+  }
+  .row-menu-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: var(--niv-text, #fafafa);
+    font-size: 13px;
+    font-family: inherit;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .row-menu-item:hover { background: var(--niv-surface-2, #16161a); }
+  .row-menu-item:focus-visible { outline: 2px solid var(--niv-accent, #fafafa); outline-offset: -2px; }
+  .row-menu-item.danger { color: #f87171; }
+  .row-menu-item.danger:hover { background: rgba(229,72,77,0.12); }
+  .dots:focus-visible { outline: 2px solid var(--niv-accent, #fafafa); outline-offset: 1px; }
+
+  /* Visible feedback toast (demo mode actions, menu failures that are
+     not tied to a single field). */
+  .mod-toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(12px);
+    background: var(--niv-surface-2, #16161a); color: var(--niv-text, #fafafa);
+    border: 1px solid var(--niv-border, rgba(255,255,255,0.28));
+    padding: 12px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity var(--niv-mo-view, 300ms) var(--niv-mo-ease, cubic-bezier(.22, 1, .36, 1)), transform var(--niv-mo-view, 300ms) var(--niv-mo-ease, cubic-bezier(.22, 1, .36, 1));
+    z-index: 1100; max-width: 86vw; text-align: center;
+  }
+  .mod-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  [hidden] { display: none !important; }
+</style>
+<link rel="stylesheet" href="../niv-minimal.css?v=1">
+</head>
+<body data-target="company">
+
+  <!-- ======================= target=company ======================= -->
+  <aside class="niv-side niv-mod-side" id="side-company" aria-label="Company navigation">
+    <div class="niv-side-head">
+      <div class="niv-company-avatar js-org-avatar" id="org-avatar">--</div>
+      <div>
+        <div class="niv-company-name js-org-name" id="org-name">Cargando...</div>
+
+      </div>
+    </div>
+    <div class="niv-mod-scroll" id="company-scroll">
+      <!-- Panel list sections, in the dashboard panel order:
+           Proyectos (expandable), then Clientes, then Medidas. -->
+      <div class="niv-mod-lists" id="mod-lists">
+        <div class="niv-panel-sec" data-seckey="projects">
+          <div class="niv-panel-sec-title"><span data-i18n="secProjects">Proyectos</span><button class="niv-sec-chev" type="button" data-chev aria-label="Colapsar sección"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+          <div id="niv-snav-projects-body" class="niv-snav-projects-body open"><div id="niv-panel-projects" class="js-list-projects"><div class="niv-panel-empty" data-i18n="emptyProjects">Sin proyectos</div></div></div><div class="niv-drag-new" data-new-zone><span data-i18n="newProject">Nuevo proyecto</span></div>
+        </div>
+        <div class="niv-panel-sec" data-seckey="customers">
+          <div class="niv-panel-sec-title"><span data-i18n="secCustomers">Clientes</span><button class="niv-sec-chev" type="button" data-chev aria-label="Colapsar sección"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+          <div class="niv-sec-body js-list-customers" id="niv-panel-customers"><div class="niv-panel-empty" data-i18n="emptyCustomers">Sin clientes</div></div>
+        </div>
+        <div class="niv-panel-sec" data-seckey="measures">
+          <div class="niv-panel-sec-title"><span data-i18n="secMeasures">Medidas</span><button class="niv-sec-chev" type="button" data-chev aria-label="Colapsar sección"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+          <div class="niv-sec-body js-list-measures" id="niv-panel-measures"><div class="niv-panel-empty" data-i18n="emptyMeasures">Sin medidas</div></div>
+        </div>
+      </div>
+      <nav class="niv-nav" aria-label="Settings">
+        <div class="niv-nav-group">
+          <div class="niv-nav-group-title" data-i18n="groupCompany">Compañía</div>
+          <!-- Manager only doors (Usuarios, Ajustes de la compañía)
+               live in templates: they are NOT rendered at all
+               until the in module permission gate passes. See README. -->
+          <template data-manager-gate="users"><a class="niv-nav-btn" href="/nivelato-staging/company/users" target="_top" data-nav-key="users"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M9.2 6.1a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zM3.9 18.7c.7-3.1 2.8-4.7 5.3-4.7s4.6 1.6 5.3 4.7zM16.6 7.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zM15.9 14.3c2.1.3 3.7 1.8 4.3 4.4h-4.5c.35-1.6.42-3.05.2-4.4z"/></svg></span><span class="mod-nav-label" data-i18n="users">Usuarios</span></a></template>
+          <template data-manager-gate="settings"><a class="niv-nav-btn" href="/nivelato-staging/company/settings" target="_top" data-nav-key="settings"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><rect class="glyph" x="4.6" y="6.1" width="14.8" height="1.9" rx="0.95"/><rect class="glyph" x="4.6" y="11.05" width="14.8" height="1.9" rx="0.95"/><rect class="glyph" x="4.6" y="16" width="14.8" height="1.9" rx="0.95"/><circle class="glyph" cx="9" cy="7.05" r="2.1"/><circle class="glyph" cx="15" cy="12" r="2.1"/><circle class="glyph" cx="8" cy="16.95" r="2.1"/></svg></span><span class="mod-nav-label" data-i18n="companySettings">Ajustes de la compañía</span></a></template>
+          <span id="billing-slot" hidden><button class="niv-nav-btn soon" type="button" disabled id="nav-billing"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" fill-rule="evenodd" d="M4.9 6.9A1.9 1.9 0 0 1 6.8 5h10.4a1.9 1.9 0 0 1 1.9 1.9v10.2a1.9 1.9 0 0 1-1.9 1.9H6.8a1.9 1.9 0 0 1-1.9-1.9zm1.9 2v6.2h10.4V8.9z"/></svg></span><span class="mod-nav-label" data-i18n="billing">Billing</span><span class="soon-badge" data-i18n="soon">soon</span></button></span>
+        </div>
+        <div class="niv-nav-group">
+          <div class="niv-nav-group-title" data-i18n="groupAccount">Cuenta</div>
+          <a class="niv-nav-btn" href="/nivelato-staging/account/settings" target="_top" data-nav-key="account"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M12 6.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8zM5 19.2c.8-3.4 3.6-5.2 7-5.2s6.2 1.8 7 5.2z"/></svg></span><span class="mod-nav-label" data-i18n="myAccount">Mi cuenta</span></a>
+        </div>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- ======================= target=shell =======================
+       The dashboard facing sidebar nav. IA RULE: the Usuarios entry
+       here points at /users, the people facing users OVERVIEW, for
+       permitted viewers. It is not the company administration door:
+       that lives in target=company as /company/users, manager gated. -->
+  <aside class="niv-side niv-mod-side" id="side-shell" aria-label="Main navigation" hidden>
+    <div class="niv-side-head">
+      <div class="niv-company-avatar js-org-avatar">--</div>
+      <div>
+        <div class="niv-company-name js-org-name">Cargando...</div>
+
+      </div>
+    </div>
+    <div class="niv-mod-scroll">
+      <nav class="niv-nav" aria-label="Main">
+        <div class="niv-nav-group">
+          <a class="niv-nav-btn" href="/nivelato-staging/dashboard.html?view=home" target="_top" data-nav-key="home"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M12 5l7 6.3h-1.9V18a1.2 1.2 0 0 1-1.2 1.2h-2.9v-4.7h-2v4.7H8.1A1.2 1.2 0 0 1 6.9 18v-6.7H5z"/></svg></span><span class="mod-nav-label" data-i18n="shellHome">Panel</span></a>
+          <a class="niv-nav-btn" href="/nivelato-staging/dashboard.html?view=projects" target="_top" data-nav-key="projects"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M3.5 7.5A1.6 1.6 0 0 1 5.1 5.9h3.6c.44 0 .86.18 1.16.5l1.54 1.65h7.5A1.6 1.6 0 0 1 20.5 9.65v6.9a1.6 1.6 0 0 1-1.6 1.6H5.1a1.6 1.6 0 0 1-1.6-1.6z"/></svg></span><span class="mod-nav-label" data-i18n="shellProjects">Proyectos</span></a>
+          <a class="niv-nav-btn" href="/nivelato-staging/dashboard.html?view=measures" target="_top" data-nav-key="measures"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" fill-rule="evenodd" d="M3.5 9.5h17V15h-17zM7 9.5h1.3v2.6H7zM11.35 9.5h1.3v2.6h-1.3zM15.7 9.5H17v2.6h-1.3z"/></svg></span><span class="mod-nav-label" data-i18n="shellMeasures">Medidas</span></a>
+          <a class="niv-nav-btn" href="/nivelato-staging/dashboard.html?view=notifications" target="_top" data-nav-key="notifications"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M12 4.2a5.3 5.3 0 0 0-5.3 5.3v3L5.2 15.5a.75.75 0 0 0 .67 1.1h12.26a.75.75 0 0 0 .67-1.1l-1.5-3v-3A5.3 5.3 0 0 0 12 4.2zM10.1 18.6a1.9 1.9 0 0 0 3.8 0z"/></svg></span><span class="mod-nav-label" data-i18n="shellNotifications">Notificaciones</span></a>
+          <a class="niv-nav-btn" href="/nivelato-staging/users" target="_top" data-nav-key="users"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M9.2 6.1a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zM3.9 18.7c.7-3.1 2.8-4.7 5.3-4.7s4.6 1.6 5.3 4.7zM16.6 7.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zM15.9 14.3c2.1.3 3.7 1.8 4.3 4.4h-4.5c.35-1.6.42-3.05.2-4.4z"/></svg></span><span class="mod-nav-label" data-i18n="users">Usuarios</span></a>
+        </div>
+      </nav>
+      <div class="niv-mod-lists">
+        <div class="niv-panel-sec" data-seckey="projects">
+          <div class="niv-panel-sec-title"><span data-i18n="secProjects">Proyectos</span><button class="niv-sec-chev" type="button" data-chev aria-label="Colapsar sección"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+          <div class="niv-snav-projects-body open"><div class="js-list-projects"><div class="niv-panel-empty" data-i18n="emptyProjects">Sin proyectos</div></div></div><div class="niv-drag-new" data-new-zone><span data-i18n="newProject">Nuevo proyecto</span></div>
+        </div>
+        <div class="niv-panel-sec" data-seckey="customers">
+          <div class="niv-panel-sec-title"><span data-i18n="secCustomers">Clientes</span><button class="niv-sec-chev" type="button" data-chev aria-label="Colapsar sección"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+          <div class="niv-sec-body js-list-customers"><div class="niv-panel-empty" data-i18n="emptyCustomers">Sin clientes</div></div>
+        </div>
+        <div class="niv-panel-sec" data-seckey="measures">
+          <div class="niv-panel-sec-title"><span data-i18n="secMeasures">Medidas</span><button class="niv-sec-chev" type="button" data-chev aria-label="Colapsar sección"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+          <div class="niv-sec-body js-list-measures"><div class="niv-panel-empty" data-i18n="emptyMeasures">Sin medidas</div></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======================= target=user ======================= -->
+  <aside class="niv-side niv-mod-side" id="side-user" aria-label="Account settings" hidden>
+    <div class="niv-mod-scroll" id="user-scroll">
+      <nav class="niv-nav" aria-label="Account settings">
+        <div class="niv-nav-group">
+          <div class="niv-nav-group-title" data-i18n="groupAccountSettings">Mi cuenta</div>
+          <button class="niv-nav-btn mod-section-btn" type="button" data-section="cuenta"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M12 6.2a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8zM5 19.2c.8-3.4 3.6-5.2 7-5.2s6.2 1.8 7 5.2z"/></svg></span><span class="mod-nav-label" data-i18n="secCuenta">Cuenta</span></button>
+          <button class="niv-nav-btn mod-section-btn" type="button" data-section="notificaciones"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M12 4.2a5.3 5.3 0 0 0-5.3 5.3v3L5.2 15.5a.75.75 0 0 0 .67 1.1h12.26a.75.75 0 0 0 .67-1.1l-1.5-3v-3A5.3 5.3 0 0 0 12 4.2zM10.1 18.6a1.9 1.9 0 0 0 3.8 0z"/></svg></span><span class="mod-nav-label" data-i18n="secNotificaciones">Notificaciones</span></button>
+          <button class="niv-nav-btn mod-section-btn" type="button" data-section="interfaz"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><rect class="glyph" x="4.6" y="6.1" width="14.8" height="1.9" rx="0.95"/><rect class="glyph" x="4.6" y="11.05" width="14.8" height="1.9" rx="0.95"/><rect class="glyph" x="4.6" y="16" width="14.8" height="1.9" rx="0.95"/><circle class="glyph" cx="9" cy="7.05" r="2.1"/><circle class="glyph" cx="15" cy="12" r="2.1"/><circle class="glyph" cx="8" cy="16.95" r="2.1"/></svg></span><span class="mod-nav-label" data-i18n="secInterfaz">Interfaz</span></button>
+          <button class="niv-nav-btn mod-section-btn" type="button" data-section="seguridad"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M8.2 10.2V7.6a3.8 3.8 0 0 1 7.6 0v2.6h.6a1.9 1.9 0 0 1 1.9 1.9v5.6a1.9 1.9 0 0 1-1.9 1.9H7.6a1.9 1.9 0 0 1-1.9-1.9v-5.6a1.9 1.9 0 0 1 1.9-1.9zm1.9 0h3.8V7.6a1.9 1.9 0 1 0-3.8 0zm1.9 2.5a1.7 1.7 0 0 0-.9 3.1v1.4h1.8v-1.4a1.7 1.7 0 0 0-.9-3.1z"/></svg></span><span class="mod-nav-label" data-i18n="secSeguridad">Seguridad</span></button>
+          <button class="niv-nav-btn mod-section-btn" type="button" data-section="datos-privacidad"><span class="mod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tile" width="24" height="24" rx="6"/><path class="glyph" d="M12 3.8l7 2.6v5.4c0 4.3-2.9 7.2-7 8.4-4.1-1.2-7-4.1-7-8.4V6.4z"/></svg></span><span class="mod-nav-label" data-i18n="secDatos">Datos y privacidad</span></button>
+        </div>
+      </nav>
+    </div>
+  </aside>
+
+<script>
+/* Early target guard (classic script, runs before the module script):
+   in the markup above, the company aside is the only one NOT marked
+   hidden, so any failure of the main module script before its
+   visibility toggles run (a stale SW-substituted document, a blocked
+   import) left the FULL workspace sidebar on screen in whatever page
+   embedded the module, including the account settings page invoking
+   it with target=user (incident 2026-10-12). Remove the non-selected
+   asides from the DOM right here, before anything else can fail: in
+   the user (settings) context the workspace asides then do not exist
+   at all, and no later code or stylesheet can surface them. */
+(function () {
+  var t = new URLSearchParams(window.location.search).get('target');
+  var target = (t === 'user' || t === 'shell') ? t : 'company';
+  window.__nivSidebarTarget = target;
+  document.body.setAttribute('data-target', target);
+  var keep = target === 'user' ? 'side-user' : (target === 'shell' ? 'side-shell' : 'side-company');
+  ['side-company', 'side-shell', 'side-user'].forEach(function (id) {
+    if (id === keep) return;
+    var el = document.getElementById(id);
+    if (el) el.remove();
+  });
+})();
+</script>
+<script type="module">
+/* modules/sidebar.html: settings tier sidebar module.
+   Contract: see modules/README.md. Messages are { niv: 1, type, ... }
+   and origins are validated against location.origin on both sides.
+   Demo mode (?demo=1) never imports Firebase: it renders placeholder
+   data only, so QA can screenshot the chrome without auth. */
+const params = new URLSearchParams(window.location.search);
+const TARGET = (() => {
+  /* The early target guard has already resolved and enforced the
+     target (non-selected asides are gone from the DOM); trust it. */
+  if (window.__nivSidebarTarget) return window.__nivSidebarTarget;
+  const t = params.get('target');
+  return t === 'user' || t === 'shell' ? t : 'company';
+})();
+const DEMO = params.get('demo') === '1';
+
+const STRINGS = {
+  es: {
+    title: 'Nivelato - Ajustes',
+    groupCompany: 'Compañía', groupAccount: 'Cuenta', groupAccountSettings: 'Mi cuenta',
+    users: 'Usuarios', companySettings: 'Ajustes de la compañía',
+    billing: 'Billing', soon: 'soon', myAccount: 'Mi cuenta',
+    loading: 'Cargando...', companyFallback: 'Compañía',
+    secCuenta: 'Cuenta', secNotificaciones: 'Notificaciones', secInterfaz: 'Interfaz',
+    secSeguridad: 'Seguridad', secDatos: 'Datos y privacidad',
+    secProjects: 'Proyectos', secCustomers: 'Clientes', secMeasures: 'Medidas',
+    emptyProjects: 'Sin proyectos', emptyCustomers: 'Sin clientes', emptyMeasures: 'Sin medidas',
+    collapseSection: 'Colapsar sección', expandSection: 'Expandir sección',
+    measureFallback: 'Medida', projectFallback: 'Proyecto',
+    demoCompany: 'Compañía de ejemplo',
+    demoProject: 'Proyecto de ejemplo', demoCustomer: 'Cliente de ejemplo', demoMeasure: 'Medida de ejemplo',
+    shellHome: 'Panel', shellProjects: 'Proyectos', shellNotifications: 'Notificaciones', shellMeasures: 'Medidas',
+    newProject: 'Nuevo proyecto',
+    menuOpen: 'Abrir', menuView: 'Ver detalles', menuRename: 'Renombrar', menuDelete: 'Eliminar',
+    menuNewMeasure: 'Nueva medida',
+    menuActionsFor: 'Acciones para',
+    demoDisabled: 'Las acciones están desactivadas en el modo de demostración.',
+    renamePrompt: (name) => 'Nuevo nombre para "' + name + '":',
+    renameFailed: 'No se pudo renombrar. Revisa tus permisos e intenta de nuevo.',
+    deleteConfirm: (name) => '¿Eliminar "' + name + '"? Esta acción no se puede deshacer.',
+    deleteFailed: 'No se pudo eliminar. Revisa tus permisos e intenta de nuevo.',
+    menuActionFailed: 'La acción no se pudo completar.',
+    ariaCompany: 'Navegación de la compañía', ariaSettings: 'Ajustes', ariaAccountSettings: 'Ajustes de la cuenta',
+    ariaShell: 'Navegación principal'
+  },
+  en: {
+    title: 'Nivelato - Settings',
+    groupCompany: 'Company', groupAccount: 'Account', groupAccountSettings: 'My account',
+    users: 'Users', companySettings: 'Company settings',
+    billing: 'Billing', soon: 'soon', myAccount: 'My account',
+    loading: 'Loading...', companyFallback: 'Company',
+    secCuenta: 'Account', secNotificaciones: 'Notifications', secInterfaz: 'Interface',
+    secSeguridad: 'Security', secDatos: 'Data and privacy',
+    secProjects: 'Projects', secCustomers: 'Customers', secMeasures: 'Measurements',
+    emptyProjects: 'No projects', emptyCustomers: 'No customers', emptyMeasures: 'No measurements',
+    collapseSection: 'Collapse section', expandSection: 'Expand section',
+    measureFallback: 'Measurement', projectFallback: 'Project',
+    demoCompany: 'Example Company',
+    demoProject: 'Example project', demoCustomer: 'Example customer', demoMeasure: 'Example measurement',
+    shellHome: 'Dashboard', shellProjects: 'Projects', shellNotifications: 'Notifications', shellMeasures: 'Measurements',
+    newProject: 'New project',
+    menuOpen: 'Open', menuView: 'View details', menuRename: 'Rename', menuDelete: 'Delete',
+    menuNewMeasure: 'New measurement',
+    menuActionsFor: 'Actions for',
+    demoDisabled: 'Actions are disabled in demo mode.',
+    renamePrompt: (name) => 'New name for "' + name + '":',
+    renameFailed: 'Could not rename. Check your permissions and try again.',
+    deleteConfirm: (name) => 'Delete "' + name + '"? This cannot be undone.',
+    deleteFailed: 'Could not delete. Check your permissions and try again.',
+    menuActionFailed: 'The action could not be completed.',
+    ariaCompany: 'Company navigation', ariaSettings: 'Settings', ariaAccountSettings: 'Account settings',
+    ariaShell: 'Main navigation'
+  }
+};
+
+function readKey(name) {
+  /* Settings keys live in Domain=.nivelatolabs.com cookies; the same key
+     in localStorage is the on origin fallback the older pages wrote. */
+  try {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    if (m) return decodeURIComponent(m[1]);
+  } catch (_) { /* cookies unavailable */ }
+  try { return window.localStorage.getItem(name); } catch (_) { return null; }
+}
+
+let lang = (() => {
+  const q = params.get('lang');
+  if (q === 'es' || q === 'en') return q;
+  return readKey('nivelato-login-lang') === 'en' ? 'en' : 'es';
+})();
+const L = (key) => (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.es[key] || key;
+
+if (readKey('niv-compact-sidebar') === '1') document.body.classList.add('niv-mod-compact');
+document.body.setAttribute('data-target', TARGET);
+/* Null-safe: the early target guard removed the non-selected asides. */
+[['side-company', 'company'], ['side-shell', 'shell'], ['side-user', 'user']].forEach(([id, t]) => {
+  const el = document.getElementById(id);
+  if (el) el.hidden = TARGET !== t;
+});
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = L('title');
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const k = el.getAttribute('data-i18n');
+    if (STRINGS.es[k] !== undefined) el.textContent = L(k);
+  });
+  /* The org name placeholder is a chrome string too: it must follow the
+     language from first paint, not only once company data lands. */
+  document.querySelectorAll('.js-org-name').forEach((el) => {
+    if (el.getAttribute('data-state') === 'loading') el.textContent = L('loading');
+  });
+  const sideCo = document.getElementById('side-company');
+  if (sideCo) sideCo.setAttribute('aria-label', L('ariaCompany'));
+  const sideUser = document.getElementById('side-user');
+  if (sideUser) sideUser.setAttribute('aria-label', L('ariaAccountSettings'));
+  const coNav = document.querySelector('#side-company .niv-nav');
+  if (coNav) coNav.setAttribute('aria-label', L('ariaSettings'));
+  const userNav = document.querySelector('#side-user .niv-nav');
+  if (userNav) userNav.setAttribute('aria-label', L('ariaAccountSettings'));
+  const sideShell = document.getElementById('side-shell');
+  if (sideShell) sideShell.setAttribute('aria-label', L('ariaShell'));
+  const shellNav = document.querySelector('#side-shell .niv-nav');
+  if (shellNav) shellNav.setAttribute('aria-label', L('ariaShell'));
+  document.querySelectorAll('[data-chev]').forEach((chev) => {
+    const sec = chev.closest('.niv-panel-sec');
+    const collapsed = !!(sec && sec.classList.contains('sec-collapsed'));
+    chev.setAttribute('aria-label', L(collapsed ? 'expandSection' : 'collapseSection'));
+    chev.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  });
+  if (typeof lastLists !== 'undefined' && lastLists) renderLists(lastLists);
+  if (typeof demoListsOn !== 'undefined' && demoListsOn) renderDemoLists();
+  document.querySelectorAll('.js-org-name').forEach((nameEl) => {
+    if (nameEl.getAttribute('data-state') === 'loading') nameEl.textContent = L('loading');
+  });
+}
+
+/* ---------------- messaging ---------------- */
+function post(msg) {
+  if (window.parent === window) return;
+  try { window.parent.postMessage(Object.assign({ niv: 1 }, msg), window.location.origin); } catch (_) { /* no host */ }
+}
+
+let resizeQueued = false;
+function reportHeight() {
+  if (resizeQueued) return;
+  resizeQueued = true;
+  requestAnimationFrame(() => {
+    resizeQueued = false;
+    const card = document.querySelector('.niv-mod-side:not([hidden])');
+    if (!card) return;
+    /* Measure uncapped content height so an auto sizing host learns the
+       true height even while the card is capped at a fixed height. */
+    const prevMax = card.style.maxHeight;
+    const prevHeight = card.style.height;
+    card.style.maxHeight = 'none';
+    card.style.height = 'auto';
+    const h = Math.ceil(card.scrollHeight);
+    card.style.maxHeight = prevMax;
+    card.style.height = prevHeight;
+    if (h > 0) post({ type: 'niv:resize', height: h });
+  });
+}
+
+/* ---------------- active state ---------------- */
+const NAV_KEYS_BY_PATH = {
+  '/company/users': 'users',
+  '/users': 'users',
+  '/company/settings': 'settings',
+  '/account/settings': 'account'
+};
+function keyFromValue(v) {
+  if (!v) return null;
+  const s = String(v);
+  if (NAV_KEYS_BY_PATH[s]) return NAV_KEYS_BY_PATH[s];
+  if (['users', 'settings', 'billing', 'account', 'home', 'projects', 'notifications'].includes(s)) return s;
+  try {
+    const u = new URL(s, window.location.origin);
+    return NAV_KEYS_BY_PATH[u.pathname] || null;
+  } catch (_) { return null; }
+}
+/* One label, two destinations by target (IA rule): data-nav-key
+   "users" is /company/users in the company aside and /users in the
+   shell aside; the key marks the label, the aside owns the href. */
+function setActiveCompany(key) {
+  if (!key) return;
+  activeKey = key;
+  document.querySelectorAll('#side-company [data-nav-key], #side-shell [data-nav-key]').forEach((el) => {
+    const on = el.getAttribute('data-nav-key') === key;
+    el.classList.toggle('active', on);
+    if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
+}
+function setActiveSection(section) {
+  if (!section) return;
+  document.querySelectorAll('#side-user [data-section]').forEach((el) => {
+    const on = el.getAttribute('data-section') === section;
+    el.classList.toggle('active', on);
+    if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+  });
+}
+function inferActiveFromParent() {
+  try {
+    if (window.parent !== window) {
+      const purl = new URL(window.parent.location.href);
+      if (purl.pathname === '/dashboard.html' || purl.pathname === '/dashboard') {
+        const view = purl.searchParams.get('view');
+        if (['home', 'projects', 'measures', 'notifications', 'users'].includes(view)) return view;
+        return 'home';
+      }
+      return keyFromValue(purl.pathname);
+    }
+  } catch (_) { /* cross origin host: no inference */ }
+  try {
+    if (document.referrer) return keyFromValue(new URL(document.referrer).pathname);
+  } catch (_) { /* no referrer */ }
+  return null;
+}
+
+/* ---------------- clicks ---------------- */
+/* Delegated: manager gated anchors do not exist in the DOM until the
+   permission gate clones them in, so per element binding would miss
+   them. */
+let activeKey = null;
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('#side-company a[data-nav-key], #side-shell a[data-nav-key]');
+  if (!a) return;
+  post({ type: 'niv:nav', href: a.getAttribute('href') });
+  /* Embedded: the host owns top frame navigation per the contract, so
+     suppress the anchor default to avoid a double navigation. Standalone
+     (or a no JS host): target=_top performs the navigation. */
+  if (window.parent !== window) ev.preventDefault();
+});
+document.querySelectorAll('#side-user [data-section]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const section = btn.getAttribute('data-section');
+    setActiveSection(section);
+    post({ type: 'niv:section', section });
+  });
+});
+
+/* ---------------- init from host ---------------- */
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  const d = ev.data;
+  if (!d || d.niv !== 1 || d.type !== 'niv:init') return;
+  if (d.lang === 'es' || d.lang === 'en') { lang = d.lang; applyLang(); }
+  if (TARGET === 'company' || TARGET === 'shell') {
+    const key = keyFromValue(d.active);
+    if (key) setActiveCompany(key);
+  } else if (d.section) {
+    setActiveSection(d.section);
+  } else if (d.active) {
+    setActiveSection(d.active);
+  }
+  reportHeight();
+});
+
+/* ---------------- company data ---------------- */
+const escapeHtml = (s) => String(s ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+function initialsOf(name) {
+  const words = String(name || '').trim().split(/[\s._-]+/).filter(Boolean);
+  if (!words.length) return '--';
+  const first = words[0][0] || '';
+  const second = words.length > 1 ? (words[1][0] || '') : (words[0][1] || '');
+  return (first + second).toUpperCase();
+}
+let orgData = null;
+const dataVersion = () => (orgData && orgData.dataVersion) ? String(orgData.dataVersion) : '0.9';
+/* Header version display: the version REGISTRY wins, never the org
+   doc and never a hardcoded string. app_updates is public-read
+   (SUPPORT_SURFACES.md section 3); the projection is
+   app_updates/backend when it carries a stable stamp (the same doc
+   the flow's testing watermark reads). There are no update channels
+   anymore: the beta channel died with the beta system (Oct 29 2026)
+   and every org reads the same projection. The legacy
+   app_updates/latest pointer predates the registry and its bare
+   version field is stale (still the Oct 5 value), so it is
+   deliberately NOT a display source. When the registry cannot be
+   read, the header falls back to the repo VERSION value below (keep
+   it in sync with the repo-root VERSION file). The org doc's
+   dataVersion remains only as a last-resort fallback in
+   paintVersion, never a primary display source. */
+const FALLBACK_VERSION = '1.2.10'; /* mirrors repo-root VERSION */
+let displayVersion = null;
+function paintVersion() {
+  if (!orgData && !displayVersion) return; /* skeleton keeps its plain label until something real resolves */
+  const v = displayVersion || dataVersion();
+  /* item 18: the header version line is gone; the registry read stays
+     only as the dataVersion fallback source, nothing paints it. */
+}
+async function resolveRegistryVersion(db, fs) {
+  try {
+    const s = await fs.getDoc(fs.doc(db, 'app_updates', 'backend'));
+    if (s.exists()) {
+      const d = s.data() || {};
+      if ((!d.channel || d.channel === 'stable') && d.friendlyVersion) return String(d.friendlyVersion);
+    }
+  } catch (_) { /* registry unreachable: the caller falls back */ }
+  return null;
+}
+/* Version resolution is one-shot: there is a single channel now (the
+   beta channel was killed Oct 29 2026), so the first kick resolves
+   and later kicks are no-ops once a version is in hand. */
+let versionResolved = false;
+function kickVersionResolution(db, fs) {
+  if (versionResolved && displayVersion) return;
+  versionResolved = true;
+  resolveRegistryVersion(db, fs).then((v) => {
+    displayVersion = v || FALLBACK_VERSION;
+    paintVersion();
+  });
+}
+function renderCompanyHead() {
+  const name = orgData && orgData.name ? orgData.name : L('companyFallback');
+  document.querySelectorAll('.js-org-avatar').forEach((el) => { el.textContent = initialsOf(name); });
+  document.querySelectorAll('.js-org-name').forEach((el) => {
+    el.textContent = name;
+    el.removeAttribute('data-state');
+  });
+  paintVersion();
+}
+function showBilling() {
+  const slot = document.getElementById('billing-slot');
+  if (slot) slot.hidden = false;
+  reportHeight();
+}
+
+/* ---------------- manager gate ----------------
+   Manager only doors (Usuarios, Ajustes de la compañía) are
+   cloned out of their templates ONLY when the gate passes. The gate is
+   the pages own permission source: makePermChecker from
+   /permissions.js run on the signed in users/{uid} doc (role plus
+   explicit permissions, owner auto grant, exactly the _can semantics
+   users.html and company/settings.html use). When the user doc cannot
+   be read, the flowGate claims role (claims.role on the ID token) is
+   the fallback source. When neither source resolves, the doors stay
+   unrendered: fail closed. */
+let managerRendered = false;
+function renderManagerEntries() {
+  if (managerRendered) return;
+  managerRendered = true;
+  document.querySelectorAll('template[data-manager-gate]').forEach((tpl) => {
+    const node = tpl.content.firstElementChild.cloneNode(true);
+    tpl.replaceWith(node);
+  });
+  applyLang();
+  if (activeKey) setActiveCompany(activeKey);
+  reportHeight();
+}
+
+/* ---------------- panel list sections ----------------
+   Proyectos, Clientes, Medidas in the dashboard panel order. Each
+   section collapses individually (title or chevron), with state in the
+   same localStorage record the dashboard uses ('niv-panel-sections',
+   keyed by data-seckey). Proyectos additionally keeps the dashboard
+   projects body semantics: #niv-snav-projects-body is .open exactly
+   when its section is not collapsed. */
+function initSections() {
+  if (TARGET === 'user') return;
+  let saved = {};
+  try { saved = JSON.parse(window.localStorage.getItem('niv-panel-sections') || '{}'); } catch (_) {}
+  document.querySelectorAll('.niv-mod-lists .niv-panel-sec').forEach((sec) => {
+    const key = sec.getAttribute('data-seckey');
+    const title = sec.querySelector('.niv-panel-sec-title');
+    const chev = sec.querySelector('[data-chev]');
+    const sync = () => {
+      const collapsed = sec.classList.contains('sec-collapsed');
+      if (key === 'projects') {
+        const body = sec.querySelector('.niv-snav-projects-body');
+        if (body) body.classList.toggle('open', !collapsed);
+      }
+      if (chev) {
+        chev.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        chev.setAttribute('aria-label', L(collapsed ? 'expandSection' : 'collapseSection'));
+      }
+    };
+    if (saved[key]) sec.classList.add('sec-collapsed');
+    sync();
+    const toggle = () => {
+      sec.classList.toggle('sec-collapsed');
+      saved[key] = sec.classList.contains('sec-collapsed');
+      try { window.localStorage.setItem('niv-panel-sections', JSON.stringify(saved)); } catch (_) {}
+      sync();
+      reportHeight();
+    };
+    if (chev) chev.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+    if (title) title.addEventListener('click', (e) => {
+      if (e.target.closest('[data-chev]')) return;
+      toggle();
+    });
+  });
+}
+
+let lastLists = null;
+let demoListsOn = false;
+function dotsBtnHtml(label) {
+  return '<button type="button" class="dots" aria-haspopup="menu" aria-expanded="false" aria-label="'
+    + escapeHtml(L('menuActionsFor') + ' "' + label + '"') + '">...</button>';
+}
+function panelItems(names, emptyKey) {
+  if (!names.length) return '<div class="niv-panel-empty">' + escapeHtml(L(emptyKey)) + '</div>';
+  return names.map((n, i) =>
+    '<div class="niv-panel-item' + (i === 0 ? ' first' : '') + '" data-kind="customer" data-label="' + escapeHtml(n) + '"><span>' + escapeHtml(n) + '</span>' + dotsBtnHtml(n) + '</div>'
+  ).join('');
+}
+function projectItems(projects) {
+  if (!projects.length) return '<div class="niv-panel-empty">' + escapeHtml(L('emptyProjects')) + '</div>';
+  return projects.map((pr, i) =>
+    '<div class="niv-panel-item' + (i === 0 ? ' first' : '') + '" data-kind="project" data-project-id="' + escapeHtml(pr.id) + '" data-label="' + escapeHtml(pr.name) + '"><span>' + escapeHtml(pr.name) + '</span>' + dotsBtnHtml(pr.name) + '</div>'
+  ).join('');
+}
+function measureItems(measures) {
+  if (!measures.length) return '<div class="niv-panel-empty">' + escapeHtml(L('emptyMeasures')) + '</div>';
+  return measures.map((m, i) =>
+    '<div class="niv-panel-item' + (i === 0 ? ' first' : '') + '" data-kind="measure" data-measure-id="' + escapeHtml(m.id) + '" data-measure-label="' + escapeHtml(m.label) + '" data-label="' + escapeHtml(m.label) + '"><span>' + escapeHtml(m.label) + (m.photo ? ' \u{1F4F7}' : '') + '</span>' + dotsBtnHtml(m.label) + '</div>'
+  ).join('');
+}
+function renderLists(data) {
+  lastLists = data;
+  /* Both the company and the shell aside carry the lists; render into
+     every container so the hidden twin stays consistent. */
+  document.querySelectorAll('.js-list-projects').forEach((el) => { el.innerHTML = projectItems(data.projects || []); });
+  document.querySelectorAll('.js-list-customers').forEach((el) => { el.innerHTML = panelItems(data.customers || [], 'emptyCustomers'); });
+  document.querySelectorAll('.js-list-measures').forEach((el) => { el.innerHTML = measureItems((data.measures || []).map((j) => ({ id: j.id, label: j.label || L('measureFallback'), photo: !!j.photo }))); });
+  reportHeight();
+}
+function renderDemoLists() {
+  renderLists({
+    projects: [{ id: 'demo-project-1', name: L('demoProject') }],
+    customers: [L('demoCustomer')],
+    measures: [{ id: 'demo-measure-1', label: L('demoMeasure'), photo: false }]
+  });
+}
+
+/* ---------------- row context menus (v1.1) ----------------
+   The "..." on each list row opens a real menu. Actions:
+   - project: Open (host navigates), Rename (Firestore), Delete (confirm + Firestore)
+   - customer: View details (host), New measurement (host)
+   - measure: View (host), Delete (confirm + Firestore)
+   Open/View go to the host via niv:row-open; the module falls back to a
+   dashboard view navigation when embedded without a row-action handler.
+   Rename/Delete run as Firestore writes from the module (rules enforce
+   permissions; failures surface in the menu). */
+let _rowMenuEl = null;
+let _rowMenuTrigger = null;
+let _modDb = null, _modFs = null, _modOrgId = null;
+function closeRowMenu(refocus) {
+  if (_rowMenuEl && _rowMenuEl.parentNode) _rowMenuEl.parentNode.removeChild(_rowMenuEl);
+  _rowMenuEl = null;
+  document.removeEventListener('pointerdown', _rowMenuOutside, true);
+  document.removeEventListener('keydown', _rowMenuDocKey, true);
+  if (_rowMenuTrigger) {
+    _rowMenuTrigger.setAttribute('aria-expanded', 'false');
+    if (refocus) _rowMenuTrigger.focus();
+    _rowMenuTrigger = null;
+  }
+}
+function _rowMenuOutside(ev) {
+  if (_rowMenuEl && !_rowMenuEl.contains(ev.target) && ev.target !== _rowMenuTrigger && !(_rowMenuTrigger && _rowMenuTrigger.contains(ev.target))) closeRowMenu(false);
+}
+function _rowMenuDocKey(ev) {
+  if (ev.key === 'Escape' && _rowMenuEl) { ev.preventDefault(); ev.stopPropagation(); closeRowMenu(true); }
+}
+function showModToast(msg) {
+  let t = document.querySelector('.mod-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.className = 'mod-toast';
+    t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add('show');
+  if (t._hideTimer) clearTimeout(t._hideTimer);
+  t._hideTimer = setTimeout(() => { t.classList.remove('show'); }, 3600);
+}
+/* Default destinations, kept in sync with modules/shell-bridge.js
+   (niv:row-open defaults). Used only when the module is NOT embedded
+   in a host (standalone page): embedded, the host owns navigation. */
+function rowOpenFallback(kind, action, id, label) {
+  const enc = encodeURIComponent;
+  if (kind === 'project' && action === 'open') return id ? '/dashboard.html?view=project&project=' + enc(id) : '/dashboard.html?view=projects';
+  if (kind === 'customer' && action === 'view') return '/dashboard.html?view=customer&customer=' + enc(label || '');
+  if (kind === 'customer' && action === 'new-measure') return '/flow.html?customer=' + enc(label || '');
+  if (kind === 'measure' && action === 'view') return id ? '/dashboard.html?view=measure&measure=' + enc(id) : '/dashboard.html?view=measures';
+  return '/dashboard.html?view=home';
+}
+function rowMenuOptions(kind) {
+  if (kind === 'project') {
+    return [
+      { action: 'open', label: L('menuOpen'), danger: false },
+      { action: 'rename', label: L('menuRename'), danger: false },
+      { action: 'delete', label: L('menuDelete'), danger: true }
+    ];
+  }
+  if (kind === 'customer') {
+    return [
+      { action: 'view', label: L('menuView'), danger: false },
+      { action: 'new-measure', label: L('menuNewMeasure'), danger: false }
+    ];
+  }
+  return [
+    { action: 'view', label: L('menuView'), danger: false },
+    { action: 'delete', label: L('menuDelete'), danger: true }
+  ];
+}
+function openRowMenu(btn, kind, id, label) {
+  /* Re-clicking the trigger toggles the menu closed. */
+  if (_rowMenuEl && _rowMenuTrigger === btn) { closeRowMenu(true); return; }
+  closeRowMenu(false);
+  const menu = document.createElement('div');
+  menu.className = 'row-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', btn.getAttribute('aria-label') || '');
+  rowMenuOptions(kind).forEach((opt) => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'row-menu-item' + (opt.danger ? ' danger' : '');
+    item.textContent = opt.label;
+    item.setAttribute('role', 'menuitem');
+    item.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      closeRowMenu(false);
+      runRowAction(kind, opt.action, id, label);
+    });
+    menu.appendChild(item);
+  });
+  /* Keyboard operation: Esc closes and refocuses the trigger, arrows
+     cycle the items, Home/End jump, Tab closes and moves on (native
+     menu behaviour). Enter/Space activate natively (real buttons). */
+  menu.addEventListener('keydown', (ev) => {
+    const items = Array.from(menu.querySelectorAll('.row-menu-item'));
+    const idx = items.indexOf(document.activeElement);
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeRowMenu(true); }
+    else if (ev.key === 'ArrowDown') { ev.preventDefault(); const n = items[(idx + 1) % items.length]; if (n) n.focus(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); const n = items[(idx - 1 + items.length) % items.length]; if (n) n.focus(); }
+    else if (ev.key === 'Home') { ev.preventDefault(); if (items[0]) items[0].focus(); }
+    else if (ev.key === 'End') { ev.preventDefault(); if (items[items.length - 1]) items[items.length - 1].focus(); }
+    else if (ev.key === 'Tab') { closeRowMenu(false); }
+  });
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  const mw = 200;
+  menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)) + 'px';
+  menu.style.top = Math.min(window.innerHeight - 160, r.bottom + 4) + 'px';
+  _rowMenuEl = menu;
+  _rowMenuTrigger = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('pointerdown', _rowMenuOutside, true);
+  document.addEventListener('keydown', _rowMenuDocKey, true);
+  const first = menu.querySelector('.row-menu-item');
+  if (first) first.focus();
+}
+const _strFn = (key, arg) => { const v = L(key); return typeof v === 'function' ? v(arg) : v; };
+async function runRowAction(kind, action, id, label) {
+  if (action === 'open' || action === 'view' || action === 'new-measure') {
+    // Host-first: the shell owns the views. When the module stands
+    // alone (no host frame), navigate directly to the same defaults
+    // the bridge would use, so the action is never a dead click.
+    if (window.parent === window) {
+      window.location.href = rowOpenFallback(kind, action, id, label);
+      return;
+    }
+    post({ type: 'niv:row-open', kind, action, id: id || null, label: label || '' });
+    return;
+  }
+  if (!_modDb || !_modFs || !_modOrgId) {
+    /* Demo mode (and any state without Firestore handles): the write
+       cannot run. Say so visibly instead of closing in silence. */
+    showModToast(L('demoDisabled'));
+    return;
+  }
+  const fs = _modFs, db = _modDb, orgId = _modOrgId;
+  try {
+    if (action === 'rename') {
+      const next = window.prompt(_strFn('renamePrompt', label), label);
+      if (next === null) return;
+      const name = String(next).trim();
+      if (!name || name === label) return;
+      if (kind === 'project' && id) {
+        await fs.updateDoc(fs.doc(db, 'orgs', orgId, 'projects', id), { name });
+      } else if (kind === 'measure' && id) {
+        await fs.updateDoc(fs.doc(db, 'orgs', orgId, 'jobs', id), { project: name });
+      } else {
+        return;
+      }
+      if (window._modReloadLists) window._modReloadLists();
+    } else if (action === 'delete') {
+      if (!window.confirm(_strFn('deleteConfirm', label))) return;
+      if (kind === 'project' && id) {
+        await fs.deleteDoc(fs.doc(db, 'orgs', orgId, 'projects', id));
+      } else if (kind === 'measure' && id) {
+        await fs.deleteDoc(fs.doc(db, 'orgs', orgId, 'jobs', id));
+      } else {
+        return;
+      }
+      if (window._modReloadLists) window._modReloadLists();
+    }
+  } catch (e) {
+    window.alert(L(action === 'rename' ? 'renameFailed' : 'deleteFailed'));
+  }
+}
+document.addEventListener('click', (ev) => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest('.niv-panel-item .dots') : null;
+  if (!btn) return;
+  ev.stopPropagation();
+  ev.preventDefault();
+  const row = btn.closest('.niv-panel-item');
+  if (!row) return;
+  const kind = row.getAttribute('data-kind') || 'project';
+  const id = row.getAttribute('data-project-id') || row.getAttribute('data-measure-id') || null;
+  const label = row.getAttribute('data-label') || '';
+  openRowMenu(btn, kind, id, label);
+});
+/* Row activation (m1): clicking a row body (not the "..." button)
+   runs the row's primary action, the same destination the dashboard
+   rows use: project rows open the project, customer rows open the
+   customer overview, measure rows open the measure detail. A press
+   that moved (a drag gesture toward the host drag layer) is not a
+   click and never navigates. */
+let _rowPress = null;
+document.addEventListener('pointerdown', (ev) => {
+  const row = ev.target && ev.target.closest ? ev.target.closest('.niv-panel-item') : null;
+  _rowPress = row ? { x: ev.clientX, y: ev.clientY } : null;
+}, true);
+document.addEventListener('click', (ev) => {
+  if (ev.target && ev.target.closest && ev.target.closest('.niv-panel-item .dots')) return;
+  const row = ev.target && ev.target.closest ? ev.target.closest('.niv-panel-item') : null;
+  if (!row) return;
+  if (_rowPress && (Math.abs(ev.clientX - _rowPress.x) > 6 || Math.abs(ev.clientY - _rowPress.y) > 6)) return;
+  const kind = row.getAttribute('data-kind') || 'project';
+  const id = row.getAttribute('data-project-id') || row.getAttribute('data-measure-id') || null;
+  const label = row.getAttribute('data-label') || '';
+  runRowAction(kind, kind === 'project' ? 'open' : 'view', id, label);
+});
+/* Same data sources as the dashboard panel: orgs/{orgId}/projects for
+   the projects list, orgs/{orgId}/jobs (newest first) feeding the
+   unique customers list (all of them, M21) and the recent measures list (max 5).
+   Row bodies activate like the dashboard rows (primary action via
+   runRowAction); the deep-link destinations live in the bridge
+   defaults and in rowOpenFallback above. */
+async function loadLists(db, fs, orgId) {
+  if (!orgId) return;
+  _modDb = db; _modFs = fs; _modOrgId = orgId;
+  window._modReloadLists = () => loadLists(db, fs, orgId);
+  let projects = [];
+  let jobs = [];
+  try {
+    const snap = await fs.getDocs(fs.collection(db, 'orgs', orgId, 'projects'));
+    projects = snap.docs.map((d) => ({ id: d.id, name: (d.data() && d.data().name) || L('projectFallback') }));
+  } catch (_) { /* empty state stays */ }
+  try {
+    const q = fs.query(fs.collection(db, 'orgs', orgId, 'jobs'), fs.orderBy('createdAt', 'desc'));
+    const snap = await fs.getDocs(q);
+    jobs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (_) { /* empty states stay */ }
+  const customers = [...new Set(jobs.map((j) => j.customer).filter(Boolean))]; // M21: all customers, no silent cap
+  const measures = jobs.slice(0, 5).map((j) => ({
+    id: j.id,
+    label: j.customer || j.project || L('measureFallback'),
+    photo: !!j.annotatedPhoto
+  }));
+  renderLists({ projects, customers, measures });
+}
+
+function applyDemo() {
+  if (TARGET === 'company' || TARGET === 'shell') {
+    /* Placeholder org on the external flow, so a single screenshot
+       exercises the head and the Billing entry. The demo persona is a
+       manager, so the manager gate renders its doors in demo mode. */
+    if (TARGET === 'company') renderManagerEntries();
+    /* p20: the demo version line derives from the same source as the
+       real one (the registry fallback that mirrors repo VERSION),
+       never the stale hardcoded 1.0 the demo org used to paint. */
+    displayVersion = FALLBACK_VERSION;
+    orgData = { name: L('demoCompany'), dataVersion: '1.0', flow: 'external' };
+    renderCompanyHead();
+    if (TARGET === 'company') {
+      showBilling();
+      setActiveCompany(params.get('active') || 'users');
+    } else {
+      setActiveCompany(params.get('active') || 'home');
+    }
+    demoListsOn = true;
+    renderDemoLists();
+  } else {
+    setActiveSection(params.get('section') || 'cuenta');
+  }
+  reportHeight();
+}
+
+/* Neutral skeleton head: signed out, Firebase unreachable, or auth
+   still unresolved after the boot grace period. A later auth
+   resolution re renders the head with real data. */
+let authResolved = false;
+function showSkeletonHead() {
+  document.querySelectorAll('.js-org-name').forEach((el) => {
+    el.textContent = 'Nivelato';
+    el.removeAttribute('data-state');
+  });
+  document.querySelectorAll('.js-org-avatar').forEach((el) => { el.textContent = 'N'; });
+  reportHeight();
+}
+
+async function initFirebase() {
+  const [{ auth, db }, authMod, fsMod] = await Promise.all([
+    import('/firebase-config.js'),
+    import('https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js'),
+    import('https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js')
+  ]);
+  const { onAuthStateChanged } = authMod;
+  const { getDoc, doc } = fsMod;
+  onAuthStateChanged(auth, async (user) => {
+    authResolved = true;
+    if (!user) {
+      /* No signed in user: static skeleton only, no redirect, no error.
+         The registry is public-read, so the header version still
+         resolves (stable channel default) instead of going stale. */
+      kickVersionResolution(db, fsMod);
+      showSkeletonHead();
+      return;
+    }
+    /* Flow signals, strongest first. Billing renders ONLY on a proven
+       external flow: any qgi signal wins, and an undetermined flow hides
+       Billing (fail closed for QGI). */
+    let claimsFlow = null;
+    let claimsRole = null;
+    let userData = null;
+    try {
+      const res = await user.getIdTokenResult();
+      claimsFlow = res && res.claims && res.claims.flow ? String(res.claims.flow) : null;
+      claimsRole = res && res.claims && res.claims.role ? String(res.claims.role) : null;
+    } catch (_) { /* claims unreadable: other signals may still resolve */ }
+    try {
+      /* Best effort claim minting, same as the sibling pages, so org
+         reads gated on flow claims can succeed. Fails soft. */
+      const geo = await import('/geo.js');
+      await geo.ensureFlowClaims();
+      const res2 = await user.getIdTokenResult();
+      if (res2 && res2.claims && res2.claims.flow) claimsFlow = String(res2.claims.flow);
+      if (res2 && res2.claims && res2.claims.role) claimsRole = String(res2.claims.role);
+    } catch (_) { /* geo helper unavailable: continue with what we have */ }
+    try {
+      const userSnap = await getDoc(doc(db, 'users', user.uid));
+      userData = userSnap.exists() ? userSnap.data() : null;
+    } catch (_) { /* skeleton stays */ }
+    const orgId = userData && userData.orgId;
+    if (orgId) {
+      try {
+        const orgSnap = await getDoc(doc(db, 'orgs', orgId));
+        orgData = orgSnap.exists() ? orgSnap.data() : {};
+      } catch (_) { orgData = orgData || {}; }
+    }
+    if (orgId && fsMod.onSnapshot) {
+      /* Keep the org doc live in this module: renderCompanyHead
+         repaints the head when the org doc changes. (This subscription
+         used to also re-resolve the version on updateChannel changes;
+         channels were killed with the beta system, Oct 29 2026.) */
+      try {
+        fsMod.onSnapshot(doc(db, 'orgs', orgId), (snap) => {
+          if (!snap.exists()) return;
+          orgData = snap.data() || {};
+          if (TARGET === 'company' || TARGET === 'shell') {
+            renderCompanyHead();
+          }
+        }, () => { /* snapshot is a refresh path; the getDoc data stays */ });
+      } catch (_) { /* onSnapshot unavailable: one-shot behavior remains */ }
+    }
+    if (TARGET === 'company' || TARGET === 'shell') {
+      renderCompanyHead();
+      kickVersionResolution(db, fsMod);
+      loadLists(db, fsMod, orgId);
+    }
+    if (TARGET === 'company') {
+      /* Permission gate (see renderManagerEntries): the user doc is the
+         primary source, claims.role the fallback, unknown stays shut. */
+      let canManage = false;
+      try {
+        const permsMod = await import('/permissions.js');
+        const src = userData || (claimsRole ? { role: claimsRole } : null);
+        if (src) canManage = permsMod.makePermChecker(src)('userManagement') === true;
+      } catch (_) { canManage = false; }
+      if (canManage) renderManagerEntries();
+      const qgiSignal = claimsFlow === 'qgi'
+        || (orgData && orgData.flow === 'qgi')
+        || (userData && (userData.isQGC === true || userData.company === 'qgc'))
+        || (orgData && orgData.flow === undefined && orgId === 'NJBBG5');
+      const externalSignal = claimsFlow === 'external' || (orgData && orgData.flow === 'external');
+      if (!qgiSignal && externalSignal) showBilling();
+    }
+    reportHeight();
+  });
+}
+
+
+/* ---------------- drag and drop (host layer: niv-drag.js) ----------------
+   This module never tracks the pointer itself: HTML5 drag does not cross
+   iframes and Pointer Events inside the module would die at the iframe
+   edge. Instead the module is the geometry and paint side of the locked
+   contract (see modules/README.md, Drag and drop messages):
+   - pointerdown on a Medidas row posts niv:dragstart {measureId, label};
+     the host raises a shield over this iframe and owns the gesture.
+   - niv:dragactive {on} reveals the drag only "Nuevo proyecto" zone.
+   - niv:dropzones-request gets a niv:dropzones reply with project zone
+     rects (module coordinates) and the scroll region rect; the module
+     re-reports on scroll and on a 150ms cadence while a drag is active.
+   - niv:draghover {zoneId|null} paints the highlight (a project id or
+     'new'); niv:dragscroll {dy} scrolls the region by dy pixels.
+   - Escape inside the module while a drag is active posts
+     niv:dragcancel, because the keydown never reaches the host. */
+let dragActiveMod = false;
+let dzTimer = null;
+let dzScrollQueued = false;
+function visibleAside() { return document.querySelector('.niv-mod-side:not([hidden])'); }
+function rectOf(el) {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
+}
+function reportDropZones() {
+  if (!dragActiveMod) return;
+  const aside = visibleAside();
+  if (!aside) return;
+  const zones = [];
+  aside.querySelectorAll('[data-project-id]').forEach((el) => {
+    const span = el.querySelector('span');
+    zones.push({ id: el.getAttribute('data-project-id'), name: span ? span.textContent.trim() : '', rect: rectOf(el) });
+  });
+  const nz = aside.querySelector('[data-new-zone]');
+  if (nz && !nz.hidden && nz.offsetParent !== null) zones.push({ id: 'new', name: L('newProject'), rect: rectOf(nz) });
+  const scroller = aside.querySelector('.niv-mod-scroll');
+  post({ type: 'niv:dropzones', zones: zones, scrollRegion: rectOf(scroller) });
+}
+function reportDropZonesSoon() {
+  if (dzScrollQueued) return;
+  dzScrollQueued = true;
+  setTimeout(() => { dzScrollQueued = false; reportDropZones(); }, 100);
+}
+function paintDragHover(zoneId) {
+  const aside = visibleAside();
+  if (!aside) return;
+  aside.querySelectorAll('.niv-drag-hover').forEach((el) => el.classList.remove('niv-drag-hover'));
+  if (!zoneId) return;
+  const el = zoneId === 'new'
+    ? aside.querySelector('[data-new-zone]')
+    : aside.querySelector('[data-project-id="' + CSS.escape(zoneId) + '"]');
+  if (el) el.classList.add('niv-drag-hover');
+}
+function setDragActive(on) {
+  dragActiveMod = !!on;
+  document.body.classList.toggle('niv-drag-active', dragActiveMod);
+  document.querySelectorAll('[data-new-zone]').forEach((z) => { z.hidden = !dragActiveMod; });
+  if (dragActiveMod) {
+    reportDropZones();
+    if (dzTimer) clearInterval(dzTimer);
+    dzTimer = setInterval(reportDropZones, 150);
+  } else {
+    if (dzTimer) { clearInterval(dzTimer); dzTimer = null; }
+    paintDragHover(null);
+    document.querySelectorAll('.niv-drag-src').forEach((el) => el.classList.remove('niv-drag-src'));
+  }
+  /* No reportHeight here: its uncapped measurement would reset the
+     scroll region's scrollTop mid flow. Zone geometry is reported
+     through niv:dropzones while a drag is active. */
+}
+/* A gesture that starts inside this iframe keeps its pointer events
+   in this document (the iframe holds the pointer for the gesture), so
+   the host shield never sees the moves. While a measure press is in
+   flight the module therefore forwards its own pointermove and
+   pointerup to the host in module coordinates; the host converts with
+   the iframe rect and drives the drag from there. */
+let srcPressed = false;
+document.addEventListener('pointerdown', (ev) => {
+  if (TARGET === 'user') return;
+  const row = ev.target.closest ? ev.target.closest('[data-measure-id]') : null;
+  if (!row) return;
+  srcPressed = true;
+  row.classList.add('niv-drag-src');
+  post({ type: 'niv:dragstart', measureId: row.getAttribute('data-measure-id'), label: row.getAttribute('data-measure-label') || row.textContent.trim() });
+});
+document.addEventListener('pointermove', (ev) => {
+  if (!srcPressed) return;
+  post({ type: 'niv:dragmove', x: ev.clientX, y: ev.clientY });
+});
+document.addEventListener('pointerup', (ev) => {
+  if (srcPressed) {
+    srcPressed = false;
+    post({ type: 'niv:dragup', x: ev.clientX, y: ev.clientY });
+  }
+  if (!dragActiveMod) document.querySelectorAll('.niv-drag-src').forEach((el) => el.classList.remove('niv-drag-src'));
+});
+document.addEventListener('pointercancel', () => {
+  if (srcPressed) { srcPressed = false; post({ type: 'niv:dragcancel' }); }
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && dragActiveMod) post({ type: 'niv:dragcancel' });
+});
+document.querySelectorAll('.niv-mod-scroll').forEach((sc) => {
+  sc.addEventListener('scroll', () => { if (dragActiveMod) reportDropZonesSoon(); }, { passive: true });
+});
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  const d = ev.data;
+  if (!d || d.niv !== 1) return;
+  if (d.type === 'niv:dragactive') setDragActive(d.on === true);
+  else if (d.type === 'niv:dropzones-request') reportDropZones();
+  else if (d.type === 'niv:draghover') paintDragHover(d.zoneId || null);
+  else if (d.type === 'niv:dragscroll') {
+    const aside = visibleAside();
+    const sc = aside && aside.querySelector('.niv-mod-scroll');
+    if (sc && typeof d.dy === 'number' && isFinite(d.dy)) { sc.scrollTop += d.dy; reportDropZonesSoon(); }
+  }
+});
+
+/* ---------------- boot ---------------- */
+document.querySelectorAll('.js-org-name').forEach((el) => el.setAttribute('data-state', 'loading'));
+applyLang();
+initSections();
+if (TARGET === 'company' || TARGET === 'shell') {
+  setActiveCompany(keyFromValue(params.get('active')) || inferActiveFromParent());
+} else {
+  setActiveSection(params.get('section') || 'cuenta');
+}
+post({ type: 'niv:ready', target: TARGET });
+reportHeight();
+window.addEventListener('resize', reportHeight);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(reportHeight).catch(() => {});
+const card = document.querySelector('.niv-mod-side:not([hidden])');
+if (card && window.ResizeObserver) new ResizeObserver(reportHeight).observe(card);
+
+if (DEMO) {
+  applyDemo();
+} else if (TARGET === 'company' || TARGET === 'shell') {
+  initFirebase().catch(() => { showSkeletonHead(); });
+  /* If the Firebase imports hang (offline, CDN blocked), the loading
+     text must not stick forever: fall back to the neutral skeleton. */
+  setTimeout(() => { if (!authResolved) showSkeletonHead(); }, 8000);
+}
+/* The user target never needs Firebase: it is pure in page navigation. */
+
+/* QA handle: lets a headless harness exercise the registry resolver
+   with stubbed Firestore reads (the module's live path needs a
+   signed in org session, which a harness does not have). */
+window.NivSidebarModule = {
+  resolveRegistryVersion: resolveRegistryVersion,
+  kickVersionResolution: kickVersionResolution,
+  FALLBACK_VERSION: FALLBACK_VERSION,
+  _setOrgDataForTest: function (d) { orgData = d; },
+  _getDisplayVersionForTest: function () { return displayVersion; }
+};
+</script>
+</body>
+</html>
