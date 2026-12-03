@@ -67,7 +67,7 @@ try{var c='; '+document.cookie;var cm=c.match(/; niv-compact-sidebar=([01])(?:;|
 <style>
 .niv-prose-setup{max-width:34ch;margin:12px 0 40px}
 .ps-p{font-size:1.6rem;line-height:1.9;color:#a8a8a8;margin:0 0 28px}
-.ps-p input{font:inherit;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;width:9em;padding:0 2px!important;outline:0}
+.ps-p input{max-width:100%;font:inherit;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;width:9em;padding:0 2px!important;outline:0}
 .ps-p input.ps-s{width:3.2em;text-align:center}
 .ps-p input:focus{border-bottom-color:#ededed!important}
 .ps-actions{display:flex;gap:28px}
@@ -804,6 +804,7 @@ onAuthStateChanged(auth, async (user) => {
     inited=true;pr.hidden=false;document.body.classList.add('co-guided');text();
     var owner=!$('co-name').disabled&&!$('btn-co-profile-save').disabled;
     $('ps-name').value=$('co-name').value;
+    var fit=function(){var n=$('ps-name');n.style.width=Math.max(8,n.value.length+2)+'ch'};fit();$('ps-name').addEventListener('input',fit);
     var hasQ=$('card-quote-settings').style.display!=='none';
     $('ps-prefijo').value=$('co-prefijo').value;
     $('ps-ivu').value=Math.round(Number($('co-tasaivu').value||0)*1000)/10;
