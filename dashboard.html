@@ -6687,7 +6687,14 @@ let currentUser;
     const cnt = en
       ? `${name ? 'has' : 'have'} made <b>${n}</b> new measurement${n === 1 ? '' : 's'} <b>today</b>`
       : `${name ? 'ha' : 'has'} hecho <b>${n}</b> ${n === 1 ? 'medida nueva' : 'medidas nuevas'} <b>hoy</b>`;
-    const lead = en ? `${who}${at} ${cnt}.` : `${who}${at} ${cnt}.`;
+    const owner = !!(co && window._currentUserData && window._currentUserData.role === 'owner');
+    const emp = a("window.showDashView('users')", en ? 'employees' : 'empleados');
+    const cntPl = en
+      ? `have made <b>${n}</b> new measurement${n === 1 ? '' : 's'} <b>today</b>`
+      : `han hecho <b>${n}</b> ${n === 1 ? 'medida nueva' : 'medidas nuevas'} <b>hoy</b>`;
+    const lead = owner
+      ? (en ? `<b>${esc(co)}</b>\u2019s ${emp} ${cntPl}.` : `Los ${emp} de <b>${esc(co)}</b> ${cntPl}.`)
+      : `${who}${at} ${cnt}.`;
     const views = a("window.showDashView('measures')", en ? 'view those orders' : 'ver esas medidas');
     const custs = a("document.body.classList.add('nav-open')", en ? 'view the customers for them' : 'ver sus clientes');
     const projs = a("window.openProjectTab()", en ? 'the projects' : 'los proyectos');
