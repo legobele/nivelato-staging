@@ -923,10 +923,9 @@
         signup_note_qgi_html: 'Tu solicitud será revisada por <b>Quality Glass</b>. Te avisaremos cuando tengas acceso.',
         geo_note: 'No pudimos detectar tu ubicación; estás viendo la versión general de Nivelato.',
         pr_note_1: 'Las empresas en Puerto Rico pueden usar Nivelato con hasta 5 usuarios por ahora: <a href="https://nivelatolabs.com/pr/">solicita acceso</a>. ',
-        pr_notice_merged_1: 'Las empresas en Puerto Rico pueden usar Nivelato con hasta 5 usuarios por ahora: <a href="https://nivelatolabs.com/pr/">solicita acceso</a>. Inicia sesión con Quality Glazing Contractors o usa una cuenta personal. Los demás pueden usar la app gratuita: ',
-        pr_note_2: 'Los demás pueden usar la app gratuita: ',
-        pr_note_link: 'Descargar en Google Play',
-        profile_note: 'No encontramos tu perfil de usuario. Vuelve a iniciar sesión para repararlo.',
+        pr_notice_merged_1: 'Las empresas en Puerto Rico pueden usar Nivelato con hasta 5 usuarios por ahora: <a href="https://nivelatolabs.com/pr/">solicita acceso</a>. Inicia sesión con Quality Glazing Contractors o usa una cuenta personal.',
+        pr_note_2: '',
+                profile_note: 'No encontramos tu perfil de usuario. Vuelve a iniciar sesión para repararlo.',
         save_title: 'Inicio de sesión',
         save_q: '¿Guardar la sesión en este dispositivo?',
         save_yes: 'Guardar sesión',
@@ -1081,10 +1080,9 @@
         signup_note_qgi_html: 'Your request will be reviewed by <b>Quality Glass</b>. We will let you know when you have access.',
         geo_note: 'We could not detect your location; you are seeing the general version of Nivelato.',
         pr_note_1: 'Companies in Puerto Rico can use Nivelato with up to 5 users for now: <a href="https://nivelatolabs.com/pr/">request access</a>. ',
-        pr_notice_merged_1: 'Companies in Puerto Rico can use Nivelato with up to 5 users for now: <a href="https://nivelatolabs.com/pr/">request access</a>. Sign in with Quality Glazing Contractors, or use a personal account. Everyone else can use the free app: ',
-        pr_note_2: 'Everyone else can use the free app: ',
-        pr_note_link: 'Download on Google Play',
-        profile_note: 'We could not find your user profile. Sign in again to fix it.',
+        pr_notice_merged_1: 'Companies in Puerto Rico can use Nivelato with up to 5 users for now: <a href="https://nivelatolabs.com/pr/">request access</a>. Sign in with Quality Glazing Contractors, or use a personal account.',
+        pr_note_2: '',
+                profile_note: 'We could not find your user profile. Sign in again to fix it.',
         save_title: 'Sign in',
         save_q: 'Stay signed in on this device?',
         save_yes: 'Stay signed in',
@@ -1762,7 +1760,7 @@
   }
 
   // PR company-use notice. Puerto Rico companies can use Nivelato with up to
-  // 5 users for now (apply at /pr/); personal use gets the free Play Store app.
+  // 5 users for now (apply at /pr/).
   function showPrNotice() {
     prNoticeOn = true;
     const card = document.getElementById('app-card');
@@ -1778,10 +1776,7 @@
     // never stacks with a second QGC notice in the brand panel.
     note.innerHTML = (typeof QGI !== 'undefined' && QGI)
       ? t('pr_notice_merged_1')
-        + '<a href="https://play.google.com/store/apps/details?id=com.nivelato.app">' + t('pr_note_link') + '</a>.'
-      : t('pr_note_1')
-        + t('pr_note_2')
-        + '<a href="https://play.google.com/store/apps/details?id=com.nivelato.app">' + t('pr_note_link') + '</a>.';
+      : t('pr_note_1');
     noticeHost(card).prepend(note);
   }
 

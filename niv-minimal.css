@@ -28,3 +28,20 @@ h1,h2,h3,h4,.brand{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue"
 .variant-wordmark,.logo{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif!important;font-style:normal!important;font-stretch:normal!important;font-weight:600!important;letter-spacing:0!important;color:#ededed!important;text-transform:none!important}
 .app-name,.tagline,.info{background:transparent!important;color:#a8a8a8!important;border:0!important}
 .site-header{position:static!important;padding:36px 24px 0!important}
+/* measurement wizard: prose with inline underlined inputs */
+.step-title{position:absolute;left:-9999px}
+.step-hint{font-size:1.35rem!important;line-height:1.55!important;color:#ededed!important;max-width:30ch;margin:0 0 28px!important}
+.input-row{display:block!important}
+.input-col{display:block!important;margin:0 0 22px!important;width:auto!important}
+.input-col label{display:inline!important;font-size:1.1rem!important;color:#a8a8a8!important;margin-right:10px}
+.fraction-row{display:inline-flex!important;align-items:baseline;gap:8px;vertical-align:baseline}
+.fraction-row input[type=number]{width:4.5em!important;font-size:1.25rem!important;text-align:left}
+.fraction-row .frac-select{width:auto!important;font-size:1rem!important;color:#a8a8a8!important;-webkit-appearance:none;appearance:none}
+.unit{color:#6b6b6b}
+.btn-row{margin-top:36px;display:flex;gap:28px}
+.step-error{color:#d46a6a}
+.input-col,.input-col.derived{background:transparent!important;border:0!important;padding:0!important;border-radius:0!important}
+.input-col label{text-transform:none!important;letter-spacing:0!important;font-weight:400!important;font-size:1.1rem!important}
+.btn-primary,.btn-secondary,.btn-row button{background:transparent!important;border-radius:0!important;border:0!important;border-bottom:1px solid #ededed!important;color:#ededed!important;width:auto!important;flex:0 0 auto!important;padding:4px 0!important}
+.btn-secondary{border-bottom-color:#2a2a2a!important;color:#a8a8a8!important}
+.fraction-row input[type=number],.frac-select{background:transparent!important;border:0!important;border-bottom:1px solid #444!important;border-radius:0!important;color:#ededed!important}
