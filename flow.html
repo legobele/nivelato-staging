@@ -942,7 +942,7 @@
 <script src="/nivelato-staging/niv-settings.js"></script>
 <script src="/nivelato-staging/niv-envmark.js"></script>
 <script src="/nivelato-staging/niv-brandmark.js"></script>
-<script src="/nivelato-staging/adhd.js"></script>
+<script src="/nivelato-staging/wizard.js"></script>
 <script type="module">
 import { auth, db, storage } from '/firebase-config.js';
 import { onAuthStateChanged, getIdToken } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js';
@@ -1263,7 +1263,7 @@ function section2State() {
 }
 
 /* ---------- offsets (sections 3a-3d) ----------
-   Field mapping, the wizard's own (index.html + adhd.js recalcAll):
+   Field mapping, the wizard's own (index.html + wizard.js recalcAll):
    the left and right walls read A = bottom, B = top; the roof and
    the floor read A = left, B = right. A substep is done when both
    readings were committed by Continue and still match the inputs.
@@ -1329,7 +1329,7 @@ function progressPct() {
 }
 
 /* ---------- desnivel math ----------
-   Copied from adhd.js (the wizard engine) so a flow measurement
+   Copied from wizard.js (the wizard engine) so a flow measurement
    stores byte-identical labels and derived dimensions: raw is
    a - b; the arrow depends on the wall (the right wall and the
    floor flip theirs, exactly like recalcAll does). */
@@ -1616,8 +1616,8 @@ function render() {
 }
 
 /* ---------- graph panel: the current embed renderer, unmodified ----
-   adhd.js is loaded as a classic script above. This page deliberately
-   has NO #drawing-canvas element, so the wizard engine inside adhd.js
+   wizard.js is loaded as a classic script above. This page deliberately
+   has NO #drawing-canvas element, so the wizard engine inside wizard.js
    stays dormant (its init is guarded on that element) and only
    window.embedGraph is used, exactly as dashboard.html uses it.
    The renderer paints its own deliberate light canvas; darkening it
@@ -2139,7 +2139,7 @@ $('flow-photo-continue').addEventListener('click', () => {
 /* ---------- send: the established measurement save path ----------
    "Send measurement" persists through the SAME path the wizard
    uses (window.saveJobToFirestore in auth-guard.js): the same
-   collection (orgs/{orgId}/jobs), the same job shape (adhd.js
+   collection (orgs/{orgId}/jobs), the same job shape (wizard.js
    _saveCurrentJob), the same draft -> photo -> finalize lifecycle
    with heartbeat, the same flowGate claims and createMeasurements
    permission, so a flow measurement lands in the dashboard

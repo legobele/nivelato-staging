@@ -1,4 +1,4 @@
-﻿// adhd.js — Nivelato logic + canvas engine
+﻿// wizard.js — Nivelato logic + canvas engine
 
 // Escape ALL user-controlled strings before innerHTML interpolation (stored XSS).
 function escapeHtml(s) {
@@ -129,7 +129,7 @@ function getLingerView(leavingStep) {
 
 // Section badge "[ NN ]": stamped from the SAME step index that renders
 // "Paso N de 8", at the same call sites, so the two can never drift apart.
-// (The old autism.css CSS counter could only ever show 01: .step-panel
+// (The old app.css CSS counter could only ever show 01: .step-panel
 // siblings are display:none, and display:none elements never increment a
 // CSS counter, so the one visible panel was always counted first.)
 function _syncStepBadge(n) {

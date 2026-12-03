@@ -30,9 +30,9 @@
 <meta name="description" content="Panel de Nivelato: proyectos, clientes y medidas de campo de tu taller de cristales en un solo lugar, sincronizado con tu compañía.">
 <meta name="robots" content="noindex, nofollow">
 <script>
-console.log("%c🦀 nivelato: the measurements are leveled, the whimsy is load-bearing.", "color:#f5a524;font-weight:bold;");console.log('nivelato v1.0.0 - commit 68fe412')</script>
+console.log('nivelato v1.0.0 - commit 68fe412')</script>
 <script type="module" src="firebase-config.js"></script>
-<script src="./adhd.js?v=3"></script>
+<script src="./wizard.js?v=3"></script>
 <script type="module" src="account-selector.js"></script>
 <script type="module" src="niv-switcher.js"></script>
 <script type="module" src="grass.js"></script>
@@ -60,11 +60,6 @@ console.log("%c🦀 nivelato: the measurements are leveled, the whimsy is load-b
     .btn-logout:hover { color: #c92a2a; }
 
     /* ESTRADIOL INDICATOR */
-    #estradiol-indicator { display: none; font-size: 0.65rem; font-weight: 600; color: #e64980; background: #fce4ec; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
-    .estradiol-mode #estradiol-indicator { display: inline-block; }
-    .estradiol-mode .header-logo { color: #e64980; }
-    .estradiol-mode .org-badge { background: #fce4ec; color: #e64980; border-color: #e64980; }
-    .estradiol-mode #btn-new-measure { background: #e64980 !important; }
 
     /* ITALIANO MODE (type "nivelato") */
     .italiano-mode .stat-num { color: #008c45; }
@@ -689,8 +684,6 @@ console.log("%c🦀 nivelato: the measurements are leveled, the whimsy is load-b
   .niv-user-circle.assigned { border-color: var(--niv-green); color: var(--niv-text); }
 
   /* easter egg modes on dark */
-  .estradiol-mode .niv-company-name { color: #e64980; }
-  .estradiol-mode #estradiol-indicator { display: inline-block; }
   .italiano-mode .stat-num { color: #4ade80; }
   .italiano-mode .niv-company-name {
     background: linear-gradient(90deg, #22c55e 0%, #22c55e 33%, #ffffff 33%, #ffffff 66%, #ef4444 66%, #ef4444 100%);
@@ -1598,7 +1591,7 @@ body.has-sidebar main h1 {
   <div class="niv-panel-topzone">
   <div class="niv-panel-head" id="niv-panel-head" onclick="openCompanyDialog(event)" style="cursor:pointer" title="Ajustes de la empresa" tabindex="0" role="button" aria-haspopup="menu" aria-expanded="false">
     <div class="niv-company-avatar" id="sidebar-avatar">N</div>
-    <div class="niv-company-name" id="org-name-badge">…<span id="estradiol-indicator">E2</span></div>
+    <div class="niv-company-name" id="org-name-badge">…</div>
     <button class="niv-panel-collapse" id="niv-panel-collapse" title="Colapsar" aria-label="Colapsar">‹</button>
   <div class="niv-company-pop" id="niv-company-menu" style="display:none" role="menu">
     <div class="niv-company-pop-title" id="company-menu-title">Empresa</div>
@@ -2324,7 +2317,7 @@ const _graphDataFor = (job) => {
   return data;
 };
 
-// ─── Per-order graph: the MAIN APP renderer (adhd.js static-image graph),
+// ─── Per-order graph: the MAIN APP renderer (wizard.js static-image graph),
 // fed from the job payload through its documented host seam: readVal()
 // checks window._embedData before the DOM inputs, and recalcAll() then
 // recomputes the core `results` from it, so no wizard form is needed and
@@ -2333,7 +2326,7 @@ const _graphDataFor = (job) => {
 // fed as magnitude on the b-side key and 0 on the a-side key. Stored-label
 // sign conventions (what saveJob writes): paredIzq raw>0 = '→',
 // paredDer raw>0 = '←', techo raw>0 = '↓', piso raw>0 = '↑'. Magnitudes
-// come from adhd.js's own parseLabelValue. (founder order 2026-10-28:
+// come from wizard.js's own parseLabelValue. (founder order 2026-10-28:
 // dashboard per-order views use the main-app graph, not embedGraph.)
 const _graphPair = (label, posArrow, negArrow) => {
   const m = label ? Math.abs(parseLabelValue(label) || 0) : 0;
@@ -2957,16 +2950,6 @@ let currentUser;
     if (btnQ && hasQuotes) btnQ.style.display = 'block';
     const orgDoc = await getDoc(doc(db, 'orgs', orgId));
     const orgName = orgDoc.data()?.name || orgId;
-    document.getElementById('org-name-badge').innerHTML = escapeHtml(orgName) + '<span id="estradiol-indicator">E2</span>';
-    // sidebar: company avatar initials + Users link for managers
-    const _av = document.getElementById('sidebar-avatar');
-    if (_av) {
-      // p8: initials skip stopwords ("Compañía de ejemplo" -> "CE", not "CD")
-      const _stop = new Set(['de', 'la', 'el', 'los', 'las', 'the', 'of', 'y', 'e', '&']);
-      const _words = (orgName || 'N').trim().split(/\s+/).filter(Boolean);
-      const _sig = _words.filter(w => !_stop.has(w.toLowerCase()));
-      _av.textContent = (_sig.length ? _sig : _words).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    }
     // account card: repaint with the profile doc now that it loaded
     _paintAccountCard(user, userData);
     window._currentOrgId = orgId;
@@ -3535,7 +3518,7 @@ let currentUser;
     ['p_A', 'edit-m-p-a'],   ['p_B', 'edit-m-p-b'],
   ];
 
-  // Recalcula hueco/desniveles/paredes EXACTO como el wizard (adhd.js
+  // Recalcula hueco/desniveles/paredes EXACTO como el wizard (wizard.js
   // recalcAll): usa las propias funciones del wizard, ya cargadas en esta
   // página como script clásico. Nunca inventa valores: solo deriva de lo
   // que el usuario midió.
@@ -7492,7 +7475,6 @@ document.addEventListener('keydown', function(e) {
     <button class="niv-about-close" id="about-close-btn" onclick="closeAboutModal()">Cerrar</button>
   </div>
 </div>
-  <!-- the measurements are leveled. the whimsy is load-bearing. 🦀 -->
 <script>
 /* niv-select: custom dropdown for the measurement filter selects.
    The native <select> popup is the OS's (white, unstyled, 2008), so this

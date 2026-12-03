@@ -1,4 +1,4 @@
-/* autism.css — Nivelato UI — clean professional SaaS */
+/* app.css — Nivelato UI — clean professional SaaS */
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -546,54 +546,15 @@ html, body {
 }
 
 /* ─── ESTRADIOL MODE ─────────────────────────────────────────────────────── */
-.estradiol-mode {
-  --accent: #e64980;
-  --accent-light: #fce4ec;
-  --green: #e64980;
-  --green-bg: #fce4ec;
-}
 
-.estradiol-mode #app-logo {
-  color: #e64980;
-}
 
-.estradiol-mode .btn-primary {
-  background: #e64980;
-}
 
-.estradiol-mode .btn-primary:active {
-  background: #d6336c;
-}
 
-.estradiol-mode #progress-bar {
-  background: #e64980;
-}
 
-.estradiol-mode .fraction-row input[type="number"]:focus {
-  border-color: #e64980;
-  box-shadow: 0 0 0 3px #fce4ec;
-}
 
-.estradiol-mode .input-col input[type="text"]:focus {
-  border-color: #e64980;
-  box-shadow: 0 0 0 3px #fce4ec;
-}
 
-.estradiol-mode .frac-select:focus {
-  border-color: #e64980;
-  box-shadow: 0 0 0 3px #fce4ec;
-}
 
-.estradiol-mode .notas-block textarea:focus {
-  border-color: #e64980;
-  box-shadow: 0 0 0 3px #fce4ec;
-}
 
-.estradiol-mode #validation-block.val-ok {
-  background: #fce4ec;
-  color: #e64980;
-  border-color: #f8ceda;
-}
 
 /* ─── ITALIANO MODE (type "nivelato") ─── */
 .italiano-mode {
@@ -631,21 +592,7 @@ html, body {
 }
 
 /* ─── ESTRADIOL INDICATOR IN HEADER ─── */
-#estradiol-indicator {
-  display: none;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #e64980;
-  background: #fce4ec;
-  padding: 2px 8px;
-  border-radius: 10px;
-  margin-left: 8px;
-  vertical-align: middle;
-}
 
-.estradiol-mode #estradiol-indicator {
-  display: inline-block;
-}
 
 /* ─── AEVION HUD (UI redesign draft, Oct 2026) ───────────────────
    Precision-instrument presentation for measurement data, from the
@@ -660,7 +607,7 @@ html, body {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
-/* Section badge number: stamped by adhd.js (_syncStepBadge) from the same
+/* Section badge number: stamped by wizard.js (_syncStepBadge) from the same
    step state that renders "Paso N de 8". Do NOT go back to a CSS counter
    here: .step-panel siblings are display:none, hidden elements never
    increment a counter, and every step badge read [ 01 ]. */

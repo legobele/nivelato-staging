@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icon-192.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="autism.css" />
+<link rel="stylesheet" href="app.css" />
 <style>
 /* Wizard validation errors (QA fix 2026-09-18) */
 .step-error{display:none;margin:12px 0 2px;padding:12px 12px;background:#ffe3e3;color:#c92a2a;border:1px solid #ffa8a8;border-radius:8px;font-size:13px;font-weight:600;line-height:1.4}
@@ -40,7 +40,7 @@
    top, the step's card below it). Also carries the token-level fixes
    for the surfaces her audit caught: the summary grid's white card,
    the validation banners' light strips, and the photo step's sticky
-   white footer (autism.css painted it var(--white) while the Neue
+   white footer (app.css painted it var(--white) while the Neue
    buttons are light-text). */
 #app-shell { flex-direction: row; }
 #wiz-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
@@ -55,7 +55,7 @@
 #wiz-main .step-panel.active { flex: 1 1 auto; min-height: 0; overflow-y: auto; box-sizing: border-box; }
 #wiz-main .step-panel .btn-row { margin-top: auto; }
 /* v1.2.18 (defect 3): the photo step's footer pairing is pinned at this
-   layer too (the last word in the cascade), not only in autism.css:
+   layer too (the last word in the cascade), not only in app.css:
    dark surface under the light-text Back/Skip pair, identical to every
    other step's nav row, so it cannot be repainted light-on-light. */
 #wiz-main #step-6 .btn-row { background: var(--niv-surface); }
@@ -110,9 +110,8 @@
 .wiz-user-meta { display: flex; flex-direction: column; min-width: 0; }
 .wiz-user-name { font-size: 14px; font-weight: 600; color: var(--niv-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wiz-user-email { font-size: 12px; color: var(--niv-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wiz-user #estradiol-indicator { margin-left: auto; }
 
-/* field cards: autism.css paints .input-col white; the item-37 pass
+/* field cards: app.css paints .input-col white; the item-37 pass
    tokenized the inputs inside them but not the cards themselves, so
    every field rendered as a white card in the dark UI (visible in
    the step-1 screenshot). Tokenized here with the derived/read-only
@@ -154,7 +153,7 @@
    Neue system (dark surfaces, niv tokens, kit form components and
    pill buttons, display/mono type where the dashboard uses them).
    This block loads last so it wins over the legacy light theme in
-   autism.css and the company theme without editing either. */
+   app.css and the company theme without editing either. */
 html, body { background: var(--niv-bg); color: var(--niv-text); }
 #app-shell { background: var(--niv-bg); }
 #app-header { background: var(--niv-surface); border-bottom: 1px solid var(--niv-border); }
@@ -251,7 +250,7 @@ html, body { background: var(--niv-bg); color: var(--niv-text); }
       <span class="wiz-user-name" id="wiz-user-name">...</span>
       <span class="wiz-user-email" id="wiz-user-email"></span>
     </span>
-    <span id="estradiol-indicator">E2</span>
+    
   </div>
 </aside>
 <div id="wiz-main">
@@ -513,14 +512,14 @@ Verifique todas las medidas calculadas con mediciones manuales antes de cotizar 
   </div>
   <iframe id="photo-editor-frame" src="about:blank" style="flex:1;width:100%;border:none;background:#0e0e10;"></iframe>
 </div>
-<script src="adhd.js?v=2"></script>
+<script src="wizard.js?v=2"></script>
 <script>
 /* ─── WIZARD CHROME (v1.2.17) ────────────────────────────────────────
    The approved sidebar design's behavior + the wizard's join into
    the app's ONE localization system (same resolution as everywhere:
    cookie nivelato-login-lang -> localStorage -> navigator; static
    strings via data-i18n, dynamic strings via the dict here and the
-   L() helper in adhd.js). */
+   L() helper in wizard.js). */
 (function () {
   var I18N = {
     es: { stepOf1: 'Paso', stepOf2: 'de 8', noCustomer: 'Sin cliente todavía', noProject: 'Sin proyecto todavía', photoEmpty: 'Agrega una foto del hueco para marcar las medidas.', editPhoto: 'Editar', removePhoto: 'Quitar', addPhoto: 'Agregar foto', verifyNote: 'Verifique todas las medidas calculadas con mediciones manuales antes de cotizar o instalar.', saveMeasure: 'Guardar medida', viewDashboard: 'Ver en dashboard', savedCloud: 'Guardado en la nube', photoTitle: 'Foto con medidas', s0Title: 'Cliente / Proyecto', s1Title: 'Medidas del hueco', s2Title: 'Pared izquierda', s3Title: 'Pared derecha', s4Title: 'Arriba', s5Title: 'Abajo', s6Title: 'Foto con medidas', s7Title: 'Resumen', s0Hint: 'Ingresa el nombre del cliente y del proyecto antes de empezar a medir. La ubicación es opcional.', s1Hint: 'Coloca el láser en la base del hueco. Mide la base del hueco.', s2Hint: 'Coloca el láser. Mide del láser a la pared izquierda.', s3Hint: 'Coloca el láser. Mide del láser a la pared derecha.', s4Hint: 'Coloca el láser. Mide del láser al techo.', s5Hint: 'Coloca el láser. Mide del láser al piso.', s6Hint: 'Opcional: agrega una foto del hueco y márcala con las medidas para que el taller la vea.', customer: 'Cliente', project: 'Proyecto', location: 'Ubicación', area: 'Área', anchoBase: '¿Cuánto mide de ancho abajo?', altoBase: '¿Cuánto mide de alto a la izquierda?', aBottom: '¿Cuánto es eso abajo?', bTop: '¿Cuánto es eso arriba?', aLeft: '¿Cuánto es eso a la izquierda?', bRight: '¿Cuánto es eso a la derecha?', phCustomer: 'Nombre del cliente', phProject: 'Nombre del proyecto', phLocation: 'Ubicación / dirección', phArea: 'Ej.: Baño 1', notesPh: 'Observaciones adicionales...', next: 'Siguiente →', back: '← Atrás', skip: 'Omitir', newMeasureBtn: '+ Nueva medida', sumOpening: 'Hueco', sumLeft: 'Pared Izq.', sumRight: 'Pared Der.', notes: 'Notas', resetZoom: 'Restablecer', secDetails: 'Datos del cliente y el proyecto', secDims: 'Dimensiones base', secOffsets: 'Desniveles', secOffL: 'Desnivel izquierdo', secOffR: 'Desnivel derecho', secOffT: 'Desnivel superior', secOffB: 'Desnivel inferior', secPhoto: 'Foto del área', doneSuffix: '% completado', reviewSuffix: 'revisar', sumTitle: 'Resumen final', sumBase: 'Base', sumWidth: 'Ancho', sumHeight: 'Alto', sumCustomer: 'Cliente', sumProject: 'Proyecto', sumArea: 'Área', sumLocation: 'Ubicación', sumMaps: 'Ver en Maps', sumClick: 'Toca cada detalle para ir a su paso.', freeBanner: 'Esta es una versión gratuita limitada de Nivelato', freePlan: 'Nivelato (Gratis)' },
