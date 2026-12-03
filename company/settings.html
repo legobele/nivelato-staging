@@ -252,14 +252,14 @@ body.co-guided:not(.co-classic) .settings-layout,body.co-guided:not(.co-classic)
 </script>
 <!-- Referrer-aware Back: owned by nav-referrer.js (loaded below), which consumes for this page under its /company/settings entry: its own one-shot key, its allowlist, .niv-btn-back. -->
 <script type="module">
-import { auth, db, centralFunctions } from 'firebase-config.js';
+import { auth, db, centralFunctions } from './firebase-config.js';
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-functions.js";
 const approveMemberFn = httpsCallable(centralFunctions, 'approveMember');
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import { getDoc, doc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
-import { makePermChecker } from 'permissions.js';
-import { PERM_DEFS, orgHasQuotes } from 'permissions.js';
-import { ensureFlowClaims } from 'geo.js';
+import { makePermChecker } from './permissions.js';
+import { PERM_DEFS, orgHasQuotes } from './permissions.js';
+import { ensureFlowClaims } from './geo.js';
 
 /* ------------------------------------------------------------------
    Localization at the USER level: page chrome resolves from
