@@ -2949,6 +2949,16 @@ let currentUser;
     if (btnQ && hasQuotes) btnQ.style.display = 'block';
     const orgDoc = await getDoc(doc(db, 'orgs', orgId));
     const orgName = orgDoc.data()?.name || orgId;
+    document.getElementById('org-name-badge').innerHTML = escapeHtml(orgName);
+    // sidebar: company avatar initials + Users link for managers
+    const _av = document.getElementById('sidebar-avatar');
+    if (_av) {
+      // p8: initials skip stopwords ("Compañía de ejemplo" -> "CE", not "CD")
+      const _stop = new Set(['de', 'la', 'el', 'los', 'las', 'the', 'of', 'y', 'e', '&']);
+      const _words = (orgName || 'N').trim().split(/\s+/).filter(Boolean);
+      const _sig = _words.filter(w => !_stop.has(w.toLowerCase()));
+      _av.textContent = (_sig.length ? _sig : _words).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    }
     // account card: repaint with the profile doc now that it loaded
     _paintAccountCard(user, userData);
     window._currentOrgId = orgId;
