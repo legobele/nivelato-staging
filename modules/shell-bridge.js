@@ -63,13 +63,13 @@
   function rowOpenDest(d) {
     var enc = encodeURIComponent;
     if (d.kind === 'project' && d.action === 'open') {
-      return d.id ? '/dashboard.html?view=project&project=' + enc(d.id) : '/dashboard.html?view=projects';
+      return d.id ? '/nivelato-staging/dashboard.html?view=project&project=' + enc(d.id) : '/nivelato-staging/dashboard.html?view=projects';
     }
     if (d.kind === 'customer' && d.action === 'view') {
-      return '/dashboard.html?view=customer&customer=' + enc(d.label || '');
+      return '/nivelato-staging/dashboard.html?view=customer&customer=' + enc(d.label || '');
     }
     if (d.kind === 'customer' && d.action === 'new-measure') {
-      var dest = '/flow.html?customer=' + enc(d.label || '');
+      var dest = '/nivelato-staging/flow.html?customer=' + enc(d.label || '');
       if (d.projectId) {
         dest += '&project=' + enc(d.projectId);
         if (d.projectName) dest += '&projectName=' + enc(d.projectName);
@@ -77,9 +77,9 @@
       return dest;
     }
     if (d.kind === 'measure' && d.action === 'view') {
-      return d.id ? '/dashboard.html?view=measure&measure=' + enc(d.id) : '/dashboard.html?view=measures';
+      return d.id ? '/nivelato-staging/dashboard.html?view=measure&measure=' + enc(d.id) : '/nivelato-staging/dashboard.html?view=measures';
     }
-    return '/dashboard.html?view=home';
+    return '/nivelato-staging/dashboard.html?view=home';
   }
 
   /* Self-navigation suppression: a niv:nav whose destination IS the
@@ -95,7 +95,7 @@
     var s = String(p || '').replace(/\/+$/, '');
     if (!s) s = '/';
     if (s.slice(-5) === '.html') s = s.slice(0, -5);
-    if (s === '/settings') s = '/account/settings';
+    if (s === '/settings') s = '/nivelato-staging/account/settings';
     return s;
   }
   function isSelfHref(href) {
@@ -139,7 +139,7 @@
     }
     var lang = langOf(opts);
     qs.set('lang', lang);
-    var src = (isSidebar ? '/modules/sidebar.html?' : '/modules/topbar.html?') + qs.toString();
+    var src = (isSidebar ? '/nivelato-staging/modules/sidebar.html?' : '/nivelato-staging/modules/topbar.html?') + qs.toString();
 
     var iframe = document.createElement('iframe');
     iframe.src = src;
@@ -205,9 +205,9 @@
            keys the settings pages consume. */
         try {
           var destPath = new URL(href, window.location.origin).pathname;
-          if (destPath === '/account/settings' && typeof window.nivSaveSettingsReferrer === 'function') {
+          if (destPath === '/nivelato-staging/account/settings' && typeof window.nivSaveSettingsReferrer === 'function') {
             window.nivSaveSettingsReferrer();
-          } else if (destPath === '/company/settings' && typeof window.nivSaveCompanySettingsReferrer === 'function') {
+          } else if (destPath === '/nivelato-staging/company/settings' && typeof window.nivSaveCompanySettingsReferrer === 'function') {
             window.nivSaveCompanySettingsReferrer();
           }
         } catch (e) { /* save is best effort; navigation still happens */ }
