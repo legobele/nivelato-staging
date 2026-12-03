@@ -64,6 +64,21 @@ try{var c='; '+document.cookie;var cm=c.match(/; niv-compact-sidebar=([01])(?:;|
   html, body { overflow-y: auto !important; }
 </style>
 <link rel="stylesheet" href="../niv-minimal.css?v=1">
+<style>
+.niv-prose-setup{max-width:34ch;margin:12px 0 40px}
+.ps-p{font-size:1.6rem;line-height:1.9;color:#a8a8a8;margin:0 0 28px}
+.ps-p input{font:inherit;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;width:9em;padding:0 2px!important;outline:0}
+.ps-p input.ps-s{width:3.2em;text-align:center}
+.ps-p input:focus{border-bottom-color:#ededed!important}
+.ps-actions{display:flex;gap:28px}
+.ps-btn{font:inherit;font-size:1.1rem;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #ededed!important;padding:4px 0!important;cursor:pointer}
+.ps-btn.ps-dim{color:#a8a8a8!important;border-bottom-color:#2a2a2a!important}
+.ps-status{min-height:1.4em;margin:18px 0 0;color:#a8a8a8}
+.ps-status.err{color:#d46a6a}
+.ps-more{margin:36px 0 0;font-size:.95rem}
+.ps-more a{color:#a8a8a8;text-decoration:underline;text-decoration-color:#444}
+body.co-guided:not(.co-classic) .settings-layout,body.co-guided:not(.co-classic) .niv-page-sub{display:none!important}
+</style>
 </head>
 <body>
 <button type="button" class="niv-mobile-nav-toggle" id="niv-mobile-nav-toggle" aria-expanded="false" aria-controls="chrome-sidebar"><span aria-hidden="true">&#9776;</span><span data-i18n="mobileNav">Navegación</span></button>
@@ -80,6 +95,18 @@ try{var c='; '+document.cookie;var cm=c.match(/; niv-compact-sidebar=([01])(?:;|
   <!-- m38: the form stays hidden until auth resolves and the
        userManagement gate passes; no fully enabled form pre-auth. -->
   <div id="company-area" style="display:none;">
+  <div id="co-prose" class="niv-prose-setup" hidden>
+    <div class="ps-slide" data-slide="1">
+      <p class="ps-p"><span data-es="Tu compañía se llama " data-en="Your company is called "></span><input id="ps-name" type="text" autocomplete="off" aria-label="Company name" /><span>.</span></p>
+      <div class="ps-actions"><button type="button" id="ps-save-name" class="ps-btn" data-es="Guardar" data-en="Save"></button><button type="button" id="ps-next" class="ps-btn ps-dim" data-es="Siguiente" data-en="Next"></button></div>
+    </div>
+    <div class="ps-slide" data-slide="2" hidden>
+      <p class="ps-p"><span data-es="Las cotizaciones empiezan con " data-en="Quotes start with "></span><input id="ps-prefijo" type="text" class="ps-s" autocomplete="off" aria-label="Quote prefix" /><span data-es=", suman " data-en=", add "></span><input id="ps-ivu" type="number" step="0.1" min="0" class="ps-s" aria-label="Tax percent" /><span data-es="% de IVU y valen por " data-en="% IVU and stay valid for "></span><input id="ps-validez" type="number" step="1" min="1" class="ps-s" aria-label="Validity days" /><span data-es=" días." data-en=" days."></span></p>
+      <div class="ps-actions"><button type="button" id="ps-back" class="ps-btn ps-dim" data-es="Atrás" data-en="Back"></button><button type="button" id="ps-save-quote" class="ps-btn" data-es="Guardar" data-en="Save"></button></div>
+    </div>
+    <p class="ps-status" id="ps-status" aria-live="polite"></p>
+    <p class="ps-more"><a href="#" id="ps-toggle" data-es="Ver todos los ajustes (seguridad, permisos, 2FA)" data-en="Show all settings (security, permissions, 2FA)"></a></p>
+  </div>
   <div class="settings-layout">
   <aside class="co-settings-sidebar" aria-label="Ajustes">
     <nav class="niv-nav">
@@ -765,5 +792,34 @@ onAuthStateChanged(auth, async (user) => {
   })();
 </script>
 <script src="../nav-referrer.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function lang(){try{if(window.NivSettings&&NivSettings.getLang)return NivSettings.getLang()}catch(e){}return localStorage.getItem('nivelato-login-lang')==='en'?'en':'es'}
+  function text(){var l=lang();document.querySelectorAll('#co-prose [data-es]').forEach(function(n){n.textContent=n.getAttribute('data-'+l)})}
+  var inited=false;
+  function init(){
+    var area=$('company-area'),pr=$('co-prose');
+    if(!area||area.style.display==='none'||!$('co-name').value||inited)return;
+    inited=true;pr.hidden=false;document.body.classList.add('co-guided');text();
+    var owner=!$('co-name').disabled&&!$('btn-co-profile-save').disabled;
+    $('ps-name').value=$('co-name').value;
+    var hasQ=$('card-quote-settings').style.display!=='none';
+    $('ps-prefijo').value=$('co-prefijo').value;
+    $('ps-ivu').value=Math.round(Number($('co-tasaivu').value||0)*1000)/10;
+    $('ps-validez').value=$('co-validez').value;
+    if(!hasQ)$('ps-next').hidden=true;
+    if(!owner){['ps-name','ps-prefijo','ps-ivu','ps-validez'].forEach(function(i){$(i).disabled=true});$('ps-save-name').hidden=true;$('ps-save-quote').hidden=true}
+    function show(n){pr.querySelectorAll('.ps-slide').forEach(function(d){d.hidden=d.getAttribute('data-slide')!==String(n)});$('ps-status').textContent=''}
+    function done(id,after){var src=$(id);var tries=0;var iv=setInterval(function(){tries++;var m=src.textContent.trim();if(m||tries>30){clearInterval(iv);var st=$('ps-status');st.textContent=m;st.className='ps-status'+(src.className.indexOf('err')>-1?' err':'');if(after)after()}},200)}
+    $('ps-next').onclick=function(){show(2)};$('ps-back').onclick=function(){show(1)};
+    $('ps-save-name').onclick=function(){$('co-name').value=$('ps-name').value;$('co-profile-status').textContent='';window.saveCompanyProfile();done('co-profile-status')};
+    $('ps-save-quote').onclick=function(){$('co-prefijo').value=$('ps-prefijo').value;$('co-tasaivu').value=String(Number($('ps-ivu').value)/100);$('co-validez').value=$('ps-validez').value;$('co-quote-status').textContent='';window.saveQuoteSettings();done('co-quote-status')};
+    $('ps-toggle').onclick=function(e){e.preventDefault();document.body.classList.toggle('co-classic')};
+    window.addEventListener('niv:lang',text);
+  }
+  var t=setInterval(function(){init();if(inited)clearInterval(t)},400);
+})();
+</script>
 </body>
 </html>
