@@ -6655,6 +6655,7 @@ let currentUser;
 
   // ---- Panel en prosa (PPwL): una frase con datos reales y enlaces ----
   window._nivProseHome = (n, orgName) => {
+    window._nivLastN = n;
     const el = document.getElementById('niv-prose-home'); if (!el) return;
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const name = (document.getElementById('niv-account-name')?.textContent || '').trim();
@@ -6686,6 +6687,19 @@ let currentUser;
       ? `${lead} You can ${views}, ${custs} or ${projs}. Or, you can ${acct} or ${comp}${'' }, or ${pers}.`
       : `${lead} Puedes ${views}, ${custs} o ${projs}. O puedes ${acct} o ${comp}, o ${pers}.`;
   };
+  // La frase depende del rol, el nombre y la empresa, que llegan después del primer render:
+  // se repinta cuando cambian.
+  (() => {
+    let sig = '';
+    setInterval(() => {
+      if (window._nivLastN == null) return;
+      const org = (document.getElementById('org-name-badge')?.textContent || '').trim();
+      const nm = (document.getElementById('niv-account-name')?.textContent || '').trim();
+      const role = (window._currentUserData && window._currentUserData.role) || '';
+      const k = org + '|' + nm + '|' + role;
+      if (k !== sig) { sig = k; window._nivProseHome(window._nivLastN, org); }
+    }, 1000);
+  })();
   // ---- vista Panel (home): resumen con los datos que el dashboard ya carga ----
   let _homeNotifFetchedAt = 0;
   window.renderHomeOverview = () => {
