@@ -6664,6 +6664,16 @@ let currentUser;
 
 
   // ---- Panel en prosa (PPwL): una frase con datos reales y enlaces ----
+  window._nivGoCustomers = () => {
+    document.body.classList.add('nav-open');
+    const el = document.getElementById('niv-panel-customers');
+    if (el && el.parentElement) {
+      el.parentElement.style.display = '';
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    const rc = document.getElementById('home-customers');
+    if (rc) rc.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
   window._nivProseHome = (n, orgName) => {
     window._nivLastN = n;
     const el = document.getElementById('niv-prose-home'); if (!el) return;
@@ -6688,11 +6698,11 @@ let currentUser;
       ? (en ? `<b>${esc(co)}</b>\u2019s ${emp} ${cntPl}.` : `Los ${emp} de <b>${esc(co)}</b> ${cntPl}.`)
       : `${who}${at} ${cnt}.`;
     const views = a("window.showDashView('measures')", en ? 'view those orders' : 'ver esas medidas');
-    const custs = a("document.body.classList.add('nav-open')", en ? 'view the customers for them' : 'ver sus clientes');
+    const custs = a("window._nivGoCustomers()", en ? 'view the customers for them' : 'ver sus clientes');
     const projs = a("window.openProjectTab()", en ? 'the projects' : 'los proyectos');
     const acct = go('/account/settings', en ? 'set up your account' : 'configurar tu cuenta');
     const comp = go('/company/settings', en ? 'your company' : 'tu empresa');
-    const pers = a("toggleAccountPopup(event)", en ? 'switch to your personal account' : 'cambiar a tu cuenta personal');
+    const pers = a("document.body.classList.add('nav-open');toggleAccountPopup(event)", en ? 'switch to your personal account' : 'cambiar a tu cuenta personal');
     el.innerHTML = en
       ? `${lead} You can ${views}, ${custs} or ${projs}. Or, you can ${acct} or ${comp}${'' }, or ${pers}.`
       : `${lead} Puedes ${views}, ${custs} o ${projs}. O puedes ${acct} o ${comp}, o ${pers}.`;
