@@ -1603,7 +1603,7 @@ body.has-sidebar main h1 {
     <button class="niv-panel-collapse" id="niv-panel-collapse" title="Colapsar" aria-label="Colapsar">‹</button>
   <div class="niv-company-pop" id="niv-company-menu" style="display:none" role="menu">
     <div class="niv-company-pop-title" id="company-menu-title">Empresa</div>
-    <button class="niv-company-pop-item" id="company-menu-settings" role="menuitem" onclick="window.closeCompanyDialog();window.location.href='/company/settings'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="currentColor"/><g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><line x1="6.5" y1="9" x2="17.5" y2="9"/><line x1="6.5" y1="15" x2="17.5" y2="15"/></g><circle cx="10" cy="9" r="2.1" fill="#fff"/><circle cx="14" cy="15" r="2.1" fill="#fff"/></svg><span id="company-menu-settings-label">Ajustes de la empresa</span></button>
+    <button class="niv-company-pop-item" id="company-menu-settings" role="menuitem" onclick="window.closeCompanyDialog();window.location.href='/nivelato-staging/company/settings'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="currentColor"/><g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><line x1="6.5" y1="9" x2="17.5" y2="9"/><line x1="6.5" y1="15" x2="17.5" y2="15"/></g><circle cx="10" cy="9" r="2.1" fill="#fff"/><circle cx="14" cy="15" r="2.1" fill="#fff"/></svg><span id="company-menu-settings-label">Ajustes de la empresa</span></button>
     <button class="niv-company-pop-item" id="company-menu-users" role="menuitem" onclick="window.closeCompanyDialog();window.showDashView('users')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M9.2 6.1a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zM3.9 18.7c.7-3.1 2.8-4.7 5.3-4.7s4.6 1.6 5.3 4.7zM16.6 7.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zM15.9 14.3c2.1.3 3.7 1.8 4.3 4.4h-4.5c.35-1.6.42-3.05.2-4.4z" fill="#fff"/></svg><span id="company-menu-users-label">Usuarios</span></button>
   </div>
   </div>
@@ -1655,7 +1655,7 @@ body.has-sidebar main h1 {
       </button>
     </div>
     <div class="niv-navunit" data-navunit="settings">
-      <button class="niv-snav" id="snav-settings" title="Ajustes" onclick="window.location.href='/account/settings'">
+      <button class="niv-snav" id="snav-settings" title="Ajustes" onclick="window.location.href='/nivelato-staging/account/settings'">
         <span class="niv-snav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M10.2 4.6h3.6l.4 2.1c.5.2 1 .5 1.4.8l2-1 1.8 3.1-1.6 1.5c.1.4.1.8.1 1.2s0 .8-.1 1.2l1.6 1.5-1.8 3.1-2-1c-.4.3-.9.6-1.4.8l-.4 2.1h-3.6l-.4-2.1c-.5-.2-1-.5-1.4-.8l-2 1-1.8-3.1 1.6-1.5c-.1-.4-.1-.8-.1-1.2s0-.8.1-1.2L4.8 9.6l1.8-3.1 2 1c.4-.3.9-.6 1.4-.8l.2-2.1z" fill="#fff"/><circle cx="12" cy="12.3" r="2.4" fill="currentColor"/></svg></span>
         <span class="niv-snav-label" id="snav-settings-label">Ajustes</span>
       </button>
@@ -1685,7 +1685,7 @@ body.has-sidebar main h1 {
       </div>
     </button>
     <div class="niv-account-popup" id="niv-account-popup" style="display:none">
-      <button class="niv-popup-btn" id="popup-account-settings" data-niv-to-settings onclick="window.location.href='/account/settings'">Ajustes de la cuenta</button>
+      <button class="niv-popup-btn" id="popup-account-settings" data-niv-to-settings onclick="window.location.href='/nivelato-staging/account/settings'">Ajustes de la cuenta</button>
       <button class="niv-popup-btn" id="popup-about" onclick="toggleAboutPopup(event)">Acerca de Nivelato</button>
       <button class="niv-popup-btn" id="popup-help" onclick="window.open('https://support.nivelatolabs.com/','_blank')">Ayuda</button>
       <button class="niv-popup-btn niv-popup-logout" id="popup-logout" onclick="window._popupSignOut()">Cerrar sesión</button>
@@ -1773,6 +1773,7 @@ try {
     <button type="button" class="niv-btn-pill" id="home-customize-btn" style="margin-left:auto;" onclick="window._homeWidgetsToggleEdit()">Personalizar</button>
   </div>
   <div class="subtitle" id="home-subtitle"></div>
+  <p id="niv-prose-home" class="niv-prose" aria-live="polite"></p>
   <div class="niv-stats-row" data-widget="stats">
     <div class="stat-card"><div class="stat-num" id="home-stat-projects"><span class="niv-skel" aria-hidden="true"></span></div><div class="stat-label" id="home-stat-projects-label">Proyectos</div></div>
     <div class="stat-card"><div class="stat-num" id="home-stat-total"><span class="niv-skel" aria-hidden="true"></span></div><div class="stat-label" id="home-stat-total-label">Medidas totales</div></div>
@@ -6670,6 +6671,32 @@ let currentUser;
     place(false);
   })();
 
+
+  // ---- Panel en prosa (PPwL): una frase con datos reales y enlaces ----
+  window._nivProseHome = (n, orgName) => {
+    const el = document.getElementById('niv-prose-home'); if (!el) return;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const name = (document.getElementById('niv-account-name')?.textContent || '').trim();
+    const co = orgName && orgName !== '…' ? orgName : '';
+    const a = (js, t) => `<a href="#" onclick="${js};return false">${esc(t)}</a>`;
+    const go = (u, t) => `<a href="${u}">${esc(t)}</a>`;
+    const en = L('', 'x') === 'x';
+    const who = name ? `<b>${esc(name)}</b>` : L('Tú', 'You');
+    const at = co ? (en ? ` at <b>${esc(co)}</b>` : ` en <b>${esc(co)}</b>`) : '';
+    const cnt = en
+      ? `have made <b>${n}</b> new measurement${n === 1 ? '' : 's'} <b>today</b>`
+      : `han hecho <b>${n}</b> ${n === 1 ? 'medida nueva' : 'medidas nuevas'} <b>hoy</b>`;
+    const lead = en ? `${who}${at} ${cnt}.` : `${who}${at} ${cnt}.`;
+    const views = a("window.showDashView('measures')", en ? 'view those orders' : 'ver esas medidas');
+    const custs = a("document.body.classList.add('nav-open')", en ? 'view the customers for them' : 'ver sus clientes');
+    const projs = a("window.openProjectTab()", en ? 'the projects' : 'los proyectos');
+    const acct = go('/account/settings', en ? 'set up your account' : 'configurar tu cuenta');
+    const comp = go('/company/settings', en ? 'your company' : 'tu empresa');
+    const pers = a("toggleAccountPopup(event)", en ? 'switch to your personal account' : 'cambiar a tu cuenta personal');
+    el.innerHTML = en
+      ? `${lead} You can ${views}, ${custs} or ${projs}. Or, you can ${acct} or ${comp}${'' }, or ${pers}.`
+      : `${lead} Puedes ${views}, ${custs} o ${projs}. O puedes ${acct} o ${comp}, o ${pers}.`;
+  };
   // ---- vista Panel (home): resumen con los datos que el dashboard ya carga ----
   let _homeNotifFetchedAt = 0;
   window.renderHomeOverview = () => {
@@ -6685,6 +6712,7 @@ let currentUser;
     set('home-stat-members', String((window._orgMembers || []).length));
     const orgName = (document.getElementById('org-name-badge')?.textContent || '').replace('E2', '').trim();
     set('home-subtitle', orgName && orgName !== '…' ? orgName : '');
+    try { window._nivProseHome && window._nivProseHome(todayCount, orgName); } catch (_) {}
     const hp = document.getElementById('home-projects');
     if (hp) {
       hp.innerHTML = _projects.length

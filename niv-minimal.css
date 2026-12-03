@@ -47,3 +47,13 @@ h1,h2,h3,h4,.brand{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue"
 .fraction-row input[type=number],.frac-select{background:transparent!important;border:0!important;border-bottom:1px solid #444!important;border-radius:0!important;color:#ededed!important}
 /* support: step numbers */
 .step-flow li::before{background:transparent!important;color:#ededed!important;border:1px solid #444!important;border-radius:50%!important}
+
+/* PPwL dashboard sentence */
+.niv-prose{font-size:1.5rem;line-height:1.6;color:#a8a8a8;max-width:34ch;margin:8px 0 40px;grid-column:1/-1}
+.niv-prose b{color:#ededed;font-weight:600}
+.niv-prose a{color:#ededed;text-decoration:underline;text-decoration-color:#666;text-underline-offset:4px}
+.niv-prose a:hover{text-decoration-color:#ededed}
+#view-home .home-title-row,#view-home .stat-grid,#view-home .niv-home-stats,#view-home #home-subtitle,#view-home .stat-card,#view-home #home-actions,#view-home .niv-stats-row{display:none!important}
+/* login buttons gap */
+.stay-row,.stay-btns,[class*="stay"]{gap:24px}
+#btn-save-yes,#btn-save-no{display:inline-block!important;margin:10px 28px 0 0!important}
