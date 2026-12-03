@@ -45,3 +45,5 @@ h1,h2,h3,h4,.brand{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue"
 .btn-primary,.btn-secondary,.btn-row button{background:transparent!important;border-radius:0!important;border:0!important;border-bottom:1px solid #ededed!important;color:#ededed!important;width:auto!important;flex:0 0 auto!important;padding:4px 0!important}
 .btn-secondary{border-bottom-color:#2a2a2a!important;color:#a8a8a8!important}
 .fraction-row input[type=number],.frac-select{background:transparent!important;border:0!important;border-bottom:1px solid #444!important;border-radius:0!important;color:#ededed!important}
+/* support: step numbers */
+.step-flow li::before{background:transparent!important;color:#ededed!important;border:1px solid #444!important;border-radius:50%!important}

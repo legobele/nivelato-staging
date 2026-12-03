@@ -41,14 +41,14 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><div class="logo">Nivelato<span>.</span></div><div class="tag" data-t="tag">Pruebas</div>
+  <header class="top"><div class="logo">Nivelato<span>.</span></div><div class="tag" data-t="tag">Versiones</div>
     <button class="lang" id="langBtn">EN</button></header>
 
-  <h1 data-t="title">Pistas de prueba</h1>
+  <h1 data-t="title">Estado de versiones</h1>
   <p class="sub" data-t="sub">Qué está corriendo dónde, leído directamente del registro de versiones de Nivelato. Sin números inventados: si un dato no está publicado, la página lo dice.</p>
 
   <div class="card">
-    <h2 data-t="stableTitle">Canal estable</h2>
+    <h2 data-t="stableTitle">Versión actual</h2>
     <div id="stableBox"><p data-t="loading">Cargando...</p></div>
   </div>
 
@@ -60,13 +60,6 @@
     <p style="margin-top:12px"><a href="https://app.nivelatolabs.com/flow.html" data-t="flowBtn">Abrir el flujo nuevo</a></p>
   </div>
 
-  <div class="card">
-    <h2 data-t="joinTitle">Cómo unirte</h2>
-    <ul>
-      <li data-t="join2">Flujo de medidas (web): ya está activo para todas las cuentas de Nivelato; no hay inscripción ni canal beta.</li>
-      <li data-t="join3">¿Ya estás probando? Envía comentarios desde la página de soporte de Nivelato Labs.</li>
-    </ul>
-  </div>
 
   <footer>Nivelato Labs · <a href="https://debug.nivelatolabs.com">debug.nivelatolabs.com</a></footer>
 </div>
@@ -76,18 +69,12 @@ import { db } from '/firebase-config.js';
 import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js';
 
 const T = {
-  es: { tag:'Pruebas', title:'Pistas de prueba', sub:'Qué está corriendo dónde, leído directamente del registro de versiones de Nivelato. Sin números inventados: si un dato no está publicado, la página lo dice.',
+  es: { tag:'Versiones', title:'Estado de versiones', sub:'Qué está corriendo dónde, leído directamente del registro de versiones de Nivelato. Sin números inventados: si un dato no está publicado, la página lo dice.',
     stableTitle:'Versión actual', flowTitle:'Flujo nuevo de medidas', flowText:'El flujo de medidas rediseñado ya es el flujo principal para todas las cuentas: paso 1 (cliente, proyecto y ubicación) y dimensiones base.', flowBtn:'Abrir el flujo nuevo',
-    joinTitle:'Cómo unirte',
-    join2:'Flujo de medidas (web): ya está activo para todas las cuentas de Nivelato; no hay inscripción ni canal beta.',
-    join3:'¿Ya estás probando? Envía comentarios desde la página de soporte de Nivelato Labs.',
     loading:'Cargando...', version:'Versión', webBackend:'Backend web', commit:'Commit', updated:'Actualizado', backfilled:'Dato retroactivo',
     unavailable:'El registro no está disponible ahora mismo.', desc:'Descripción' },
-  en: { tag:'Testing', title:'Testing tracks', sub:'What is running where, read directly from the Nivelato version registry. No invented numbers: if a fact is not published, the page says so.',
+  en: { tag:'Versions', title:'Version status', sub:'What is running where, read directly from the Nivelato version registry. No invented numbers: if a fact is not published, the page says so.',
     stableTitle:'Current version', flowTitle:'New measurement flow', flowText:'The redesigned measurement flow is now the main flow for every account: step 1 (customer, project, and location) and base dimensions.', flowBtn:'Open the new flow',
-    joinTitle:'How to join',
-    join2:'Measurement flow (web): it is already active for every Nivelato account; there is no enrollment and no beta channel.',
-    join3:'Already testing? Send feedback from the Nivelato Labs support page.',
     loading:'Loading...', version:'Version', webBackend:'Web backend', commit:'Commit', updated:'Updated', backfilled:'Backfilled record',
     unavailable:'The registry is not available right now.', desc:'Description' }
 };
