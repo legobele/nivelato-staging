@@ -6685,8 +6685,8 @@ let currentUser;
     const who = name ? `<b>${esc(name)}</b>` : L('Tú', 'You');
     const at = co ? (en ? ` at <b>${esc(co)}</b>` : ` en <b>${esc(co)}</b>`) : '';
     const cnt = en
-      ? `have made <b>${n}</b> new measurement${n === 1 ? '' : 's'} <b>today</b>`
-      : `han hecho <b>${n}</b> ${n === 1 ? 'medida nueva' : 'medidas nuevas'} <b>hoy</b>`;
+      ? `${name ? 'has' : 'have'} made <b>${n}</b> new measurement${n === 1 ? '' : 's'} <b>today</b>`
+      : `${name ? 'ha' : 'has'} hecho <b>${n}</b> ${n === 1 ? 'medida nueva' : 'medidas nuevas'} <b>hoy</b>`;
     const lead = en ? `${who}${at} ${cnt}.` : `${who}${at} ${cnt}.`;
     const views = a("window.showDashView('measures')", en ? 'view those orders' : 'ver esas medidas');
     const custs = a("document.body.classList.add('nav-open')", en ? 'view the customers for them' : 'ver sus clientes');
