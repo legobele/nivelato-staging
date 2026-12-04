@@ -1567,7 +1567,7 @@ body.has-sidebar main h1 {
 <link rel="stylesheet" href="niv-minimal.css?v=1">
 <style id="prose-home">
 /* dashboard home as prose: the sentence leads, lists are plain lines */
-#view-home{display:block!important;max-width:760px}
+#view-home:not([style*="display: none"]){display:block!important;max-width:760px}
 #view-home>.home-title-row,#view-home>#home-subtitle,#view-home>.niv-stats-row,#view-home #home-customize-btn{display:none!important}
 #view-home .niv-prose{margin-bottom:34px}
 #view-home>[data-widget]{margin:0 0 30px!important}
