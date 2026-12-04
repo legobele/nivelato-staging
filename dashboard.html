@@ -1578,6 +1578,11 @@ body.has-sidebar main h1 {
 #view-home .niv-btn-pill,#view-home .home-qr-email-toggle,#view-home .home-enroll button{background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important;padding:2px 0!important;font:inherit;font-size:1rem;width:auto;cursor:pointer}
 #view-home .home-enroll input{background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important}
 #view-home .niv-home-row{border:0!important;background:transparent!important;padding:3px 0!important}
+#view-measures #measures-hudstrip,#view-measures #tl-legend{display:none!important}
+#view-measures .join-code-card{background:transparent!important;border:0!important;padding:0!important;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+#view-measures .join-code-code{font-size:1rem!important;letter-spacing:.06em}
+#view-measures #btn-new-measure{background:transparent!important;border:0!important;border-bottom:1px solid #ededed!important;border-radius:0!important;color:#ededed!important}
+#view-measures .measures-head h1,#view-measures #measures-title{font-weight:400!important}
 </style>
 </head>
 <body class="has-sidebar" data-envmark-interstitial>
@@ -2977,7 +2982,7 @@ let currentUser;
     _paintAccountCard(user, userData);
     window._currentOrgId = orgId;
     loadProjects();
-    document.getElementById('dash-subtitle').textContent = `${orgName} · ${_can('userManagement') ? 'Administrador' : (hasQuotes ? 'Cotizaciones' : 'Medidas')}`;
+    document.getElementById('dash-subtitle').textContent = `${orgName} · ${_can('userManagement') ? L('Administrador', 'Admin') : (hasQuotes ? L('Cotizaciones', 'Quotes') : L('Medidas', 'Measurements'))}`;
     // show join code only for user management (la tarjeta vive en
     // Medidas y en el Panel: ambas copias se pueblan a la vez)
     if (_can('userManagement')) {
