@@ -1179,7 +1179,7 @@ async function refreshOnline() {
    routes failures to showLoadError (message plus retry), and the boot
    watchdog in the page covers the module failing to load at all. */
 onAuthStateChanged(auth, async (user) => {
-  if (!user) { window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href); return; }
+  if (!user) { window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href); return; }
   // Mint flow claims: rules require them for org data reads.
   // Route to geo-blocked on fresh block/review verdicts (same as login.html).
   try {

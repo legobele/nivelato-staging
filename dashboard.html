@@ -1802,7 +1802,7 @@ try {
          llevan el mismo tratamiento (píldora secundaria): que una sola
          fuera primaria sólida rompía la jerarquía del grupo. El
          primario de medidas vive en la cabecera de la vista Medidas. -->
-    <a class="niv-btn-pill" id="home-act-new-measure" href="https://app.nivelatolabs.com/flow.html">+ Nueva medida</a>
+    <a class="niv-btn-pill" id="home-act-new-measure" href="/nivelato-staging/flow.html">+ Nueva medida</a>
     <button type="button" class="niv-btn-pill" id="home-act-new-project" onclick="openNewProject()">+ Nuevo proyecto</button>
     <button type="button" class="niv-btn-pill" id="home-act-new-customer" onclick="window._panelNewCustomer()">+ Nuevo cliente</button>
     <button type="button" class="niv-btn-pill" id="home-act-quotes" style="display:none" onclick="window.showDashView('quotes')">Cotizaciones</button>
@@ -2451,8 +2451,8 @@ const _bridgeHeal = (user) => import('./session-bridge.js')
 const showPendingScreen = () => {
   if (window._pendingShown) return;
   window._pendingShown = true;
-  window._pendingSignOut = async () => { await _clearSharedSession(); await signOut(auth); window.location.href = 'https://login.nivelatolabs.com/'; };
-  window._popupSignOut = async () => { await _clearSharedSession(); await signOut(auth); window.location.href = 'https://login.nivelatolabs.com/'; };
+  window._pendingSignOut = async () => { await _clearSharedSession(); await signOut(auth); window.location.href = '/nivelato-staging/login.html'; };
+  window._popupSignOut = async () => { await _clearSharedSession(); await signOut(auth); window.location.href = '/nivelato-staging/login.html'; };
   document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;font-family:Inter,sans-serif;gap:16px;padding:32px;text-align:center"><div style="font-size:48px">⏳</div><h2 style="color:#fafafa">Cuenta pendiente de aprobación</h2><p style="color:#a8a8b0;max-width:320px">Tu cuenta está siendo revisada. El administrador del taller te dará acceso en breve.</p><button onclick="window._pendingSignOut()" style="padding:12px 28px;background:#fafafa;color:#050505;border:none;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer">Cerrar sesión</button></div>';
 };
 
@@ -2463,7 +2463,7 @@ const showMissingProfileScreen = () => {
   if (window._pendingShown) return;
   window._pendingShown = true;
   window._missingRetry = () => window.location.reload();
-  window._missingSignOut = async () => { await _clearSharedSession(); await signOut(auth); window.location.href = 'https://login.nivelatolabs.com/'; };
+  window._missingSignOut = async () => { await _clearSharedSession(); await signOut(auth); window.location.href = '/nivelato-staging/login.html'; };
   document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;font-family:Inter,sans-serif;gap:16px;padding:32px;text-align:center"><div><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#f5c518" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><h2 style="color:#fafafa">No se encontró tu perfil</h2><p style="color:#a8a8b0;max-width:340px">Tu sesión es válida pero no hay un perfil de usuario asociado. Si acabas de registrarte, espera unos segundos y reintenta; si no, cierra sesión y pide a tu administrador un enlace de registro nuevo.</p><div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center"><button onclick="window._missingRetry()" style="padding:12px 28px;background:#fafafa;color:#050505;border:none;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer">Reintentar</button><button onclick="window._missingSignOut()" style="padding:12px 28px;background:rgba(255,255,255,.08);color:#fafafa;border:none;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer">Cerrar sesión</button></div></div>';
 };
 
@@ -2773,7 +2773,7 @@ async function initCompanyView(user) {
   window._coSignOut = async () => {
     await _clearSharedSession();
     try { await signOut(auth); } catch (_) {}
-    window.location.href = 'https://login.nivelatolabs.com/';
+    window.location.href = '/nivelato-staging/login.html';
   };
   const _coLang = (() => { try { return (window.NivSettings && window.NivSettings.getLang && window.NivSettings.getLang()) || (localStorage.getItem('nivelato-login-lang') === 'en' ? 'en' : 'es'); } catch (_) { return 'es'; } })();
   const _coL = (es, en) => (_coLang === 'en' ? en : es);
@@ -2814,12 +2814,12 @@ if (NIV_ROUTE === 'company') {
       // Shared session cookie: silently restore from a sibling origin's
       // session when one exists; only a failed exchange bounces.
       if (await _bridgeRestore() === 'exchanged') return; // callback refires with the user
-      window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href);
+      window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href);
       return;
     }
     if (await _bridgeHeal(user) === 'sign-out-local') {
       try { await signOut(auth); } catch (_) {}
-      window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href);
+      window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href);
       return;
     }
     // Session resolved: lift the auth veil before the view renders.
@@ -2837,14 +2837,14 @@ let currentUser;
       // Shared session cookie: silently restore from a sibling origin's
       // session when one exists; only a failed exchange bounces.
       if (await _bridgeRestore() === 'exchanged') return; // callback refires with the user
-      window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href);
+      window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href);
       return;
     }
     // Sign-out symmetry: a tombstone from a sibling origin that postdates
     // this sign-in kills this local session too.
     if (await _bridgeHeal(user) === 'sign-out-local') {
       try { await signOut(auth); } catch (_) {}
-      window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href);
+      window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href);
       return;
     }
     // Session resolved: lift the auth veil. Data loads below have
@@ -5314,7 +5314,7 @@ let currentUser;
       if (kind === 'customer' && action === 'view') { window.openCustomer(label); return; }
       if (kind === 'customer' && action === 'new-measure') {
         // flow.html lives on app.nivelatolabs.com (this host 404s it): carry the session over.
-        import('./sso-handoff.js').then(m => m.handoffTo('https://app.nivelatolabs.com/flow.html?customer=' + encodeURIComponent(label || '')));
+        import('./sso-handoff.js').then(m => m.handoffTo('/nivelato-staging/flow.html?customer=' + encodeURIComponent(label || '')));
         return;
       }
       if (kind === 'measure' && action === 'view' && id) {
@@ -7805,8 +7805,8 @@ document.addEventListener('keydown', function(e) {
   // handoffOnClick preventDefaults and carries the session via sso.html;
   // the anchor keeps its href as the no-JS fallback.
   import { handoffOnClick } from "./sso-handoff.js";
-  handoffOnClick('btn-new-measure', 'https://app.nivelatolabs.com/flow.html');
-  handoffOnClick('home-act-new-measure', 'https://app.nivelatolabs.com/flow.html');
+  handoffOnClick('btn-new-measure', '/nivelato-staging/flow.html');
+  handoffOnClick('home-act-new-measure', '/nivelato-staging/flow.html');
 </script>
 </body>
 </html>

@@ -65,7 +65,7 @@ onAuthStateChanged(auth, async (user) => {
     // worker. Only a failed or absent exchange falls through to the
     // login bounce below — the pre-bridge behavior.
     if (await restoreSession() === 'exchanged') return; // callback refires with the user
-    window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href);
+    window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href);
     return;
   }
   // Never silently continue on an identity switch: warn loudly instead.
@@ -79,7 +79,7 @@ onAuthStateChanged(auth, async (user) => {
   if (await healLocalSession(user) === 'sign-out-local') {
     try { await signOut(auth); } catch (_) { /* purge below regardless */ }
     purgeAuthRemnants();
-    window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href);
+    window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href);
     return;
   }
   currentUser = user;
@@ -168,7 +168,7 @@ window._doLogout = async () => {
     ]);
   } catch (_) { /* fall through to purge + navigate */ }
   purgeAuthRemnants();
-  window.location.href = 'https://login.nivelatolabs.com/?signout=1';
+  window.location.href = '/nivelato-staging/login.html?signout=1';
 };
 
 // data URL → Blob: evita el ~33% de sobrecarga base64 de uploadString en

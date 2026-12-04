@@ -739,7 +739,7 @@ window.processDeleteRequest = async (uid, approved, btn) => {
 };
 
 onAuthStateChanged(auth, async (user) => {
-  if (!user) { window.location.href = 'https://login.nivelatolabs.com/?next=' + encodeURIComponent(window.location.href); return; }
+  if (!user) { window.location.href = '/nivelato-staging/login.html?next=' + encodeURIComponent(window.location.href); return; }
   try { await ensureFlowClaims(); } catch (_) { /* fails soft */ }
   if (window.applyCompanyThemeFromAuth) { try { window.applyCompanyThemeFromAuth(auth); } catch (_) {} }
   currentUser = user;
