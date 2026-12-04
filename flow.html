@@ -561,6 +561,23 @@
   }
 </style>
 <link rel="stylesheet" href="niv-minimal.css?v=1">
+<style id="prose-flow">
+/* measuring flow in prose: dark, one question per card, plain underlined choices */
+html,body{background:#0a0a0a!important;background-image:none!important}
+body::before,body::after,.photo-credit,.flow-watermark{display:none!important}
+.flow-rail,.flow-card,.flow-why-panel,.flow-plan-card{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important}
+.flow-brand{font-size:1rem!important;font-weight:500;color:#a8a8a8}
+.flow-card{padding:0!important;text-align:left}
+.flow-card h2{font-size:clamp(1.4rem,3vw,1.9rem)!important;font-weight:400;text-align:left!important;color:#a8a8a8;margin:0 0 18px!important}
+.flow-opt,.flow-continue,.flow-section{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#ededed!important;text-align:left;width:auto!important}
+.flow-opt{display:block;font-size:1.15rem;padding:6px 0!important;border-bottom:1px solid #444!important;margin-bottom:10px;max-width:fit-content}
+.flow-opt.active,.flow-opt.selected,.flow-opt[aria-pressed=true]{border-bottom-color:#ededed!important}
+.flow-continue{font-size:1.15rem;border-bottom:1px solid #ededed!important;padding:4px 0!important;margin-top:18px}
+.flow-loc-input{background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important;font-size:1.15rem;padding:6px 0!important}
+.flow-why{color:#7a7a7a;font-size:.9rem;border:0!important}
+.flow-section{border-bottom:0!important;color:#a8a8a8!important}
+.flow-section.active{color:#ededed!important}
+</style>
 </head>
 <body data-envmark-interstitial>
 <div class="photo-credit">Foto: <a href="https://commons.wikimedia.org/wiki/File:20190725_Oeschinensee-Panorama,_Kandersteg_(06540-42_stitch).jpg" target="_blank" rel="noopener noreferrer">© Günter Seggebäing, Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></div>
