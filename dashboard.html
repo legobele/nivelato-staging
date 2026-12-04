@@ -1565,6 +1565,20 @@ body.has-sidebar main h1 {
 }
 </style>
 <link rel="stylesheet" href="niv-minimal.css?v=1">
+<style id="prose-home">
+/* dashboard home as prose: the sentence leads, lists are plain lines */
+#view-home{display:block!important;max-width:760px}
+#view-home>.home-title-row,#view-home>#home-subtitle,#view-home>.niv-stats-row,#view-home #home-customize-btn{display:none!important}
+#view-home .niv-prose{margin-bottom:34px}
+#view-home>[data-widget]{margin:0 0 30px!important}
+#view-home .niv-card,#view-home .join-code-card,#view-home .home-qr-card{border:0!important;border-radius:0!important;background:transparent!important;padding:0!important;box-shadow:none!important}
+#view-home .niv-card-title{font-size:.8rem!important;font-weight:500!important;letter-spacing:.14em;text-transform:uppercase;color:#7a7a7a!important;margin-bottom:6px!important}
+#view-home .niv-panel-empty{color:#7a7a7a;font-size:1rem;padding:0!important}
+#view-home .niv-home-actions{display:flex;gap:26px;flex-wrap:wrap}
+#view-home .niv-btn-pill,#view-home .home-qr-email-toggle,#view-home .home-enroll button{background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important;padding:2px 0!important;font:inherit;font-size:1rem;width:auto;cursor:pointer}
+#view-home .home-enroll input{background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important}
+#view-home .niv-home-row{border:0!important;background:transparent!important;padding:3px 0!important}
+</style>
 </head>
 <body class="has-sidebar" data-envmark-interstitial>
 <div id="niv-auth-veil" aria-hidden="true"><div class="niv-auth-veil-spin"></div></div>
