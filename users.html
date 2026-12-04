@@ -195,6 +195,10 @@
 .niv-btn-pill,.ov-manage,.dev-rename{background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important;padding:2px 0!important}
 .ov-search{background:transparent!important;border:0!important;border-bottom:1px solid #444!important;border-radius:0!important}
 </style>
+<style id="no-taglines">
+/* no descriptive taglines under headings; denied/error notices stay */
+.niv-card-desc:not(#ov-denied-desc):not([data-i18n="deniedDesc"]),.niv-page-sub:not(#ov-sub){display:none!important}
+</style>
 </head>
 <body>
 <div id="chrome-topbar"></div>

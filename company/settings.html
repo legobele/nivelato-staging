@@ -80,6 +80,10 @@ try{var c='; '+document.cookie;var cm=c.match(/; niv-compact-sidebar=([01])(?:;|
 .ps-more a{color:#a8a8a8;text-decoration:underline;text-decoration-color:#444}
 body.co-guided:not(.co-classic) .settings-layout,body.co-guided:not(.co-classic) .niv-page-sub{display:none!important}
 </style>
+<style id="no-taglines">
+/* no descriptive taglines under headings; denied/error notices stay */
+.niv-card-desc:not(#ov-denied-desc):not([data-i18n="deniedDesc"]),.niv-page-sub:not(#ov-sub){display:none!important}
+</style>
 </head>
 <body>
 <button type="button" class="niv-mobile-nav-toggle" id="niv-mobile-nav-toggle" aria-expanded="false" aria-controls="chrome-sidebar"><span aria-hidden="true">&#9776;</span><span data-i18n="mobileNav">Navegación</span></button>
