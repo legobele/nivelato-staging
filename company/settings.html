@@ -492,11 +492,10 @@ window.saveQuoteSettings = async () => {
     if (!Number.isFinite(tasa) || tasa < 0) { coStatus('co-quote-status', 'err', t('ivuErr')); return; }
     if (!Number.isFinite(validez) || validez < 1) { coStatus('co-quote-status', 'err', t('validityErr')); return; }
     // notación de puntos: no pisa otros campos que pueda tener ajustes
-    await updateDoc(doc(db, 'companies', _companyOrgId), {
-      'ajustes.prefijoFolio': prefijo,
-      'ajustes.tasaIVU': tasa,
-      'ajustes.validezDias': validez,
-    });
+    // merge-set: works whether or not the companies doc exists yet
+    await setDoc(doc(db, 'companies', _companyOrgId), {
+      ajustes: { prefijoFolio: prefijo, tasaIVU: tasa, validezDias: validez },
+    }, { merge: true });
     coStatus('co-quote-status', 'ok', t('quoteSaved'));
   } catch (e) {
     coStatus('co-quote-status', 'err', t('quoteSaveErr') + (e.message || t('unknownErr')));
