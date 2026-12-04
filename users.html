@@ -222,15 +222,15 @@
 </div>
 
 <script type="module">
-import { auth, db } from '/firebase-config.js';
+import { auth, db } from '/nivelato-staging/firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import {
   getDoc, doc, getDocs, collection, query, where, updateDoc
 } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-functions.js";
-import { startPresence, getOnlineUsers } from '/presence.js';
-import { PERM_DEFS, makePermChecker, orgHasQuotes } from '/permissions.js';
-import { ensureFlowClaims, routeAfterGate } from '/geo.js';
+import { startPresence, getOnlineUsers } from '/nivelato-staging/presence.js';
+import { PERM_DEFS, makePermChecker, orgHasQuotes } from '/nivelato-staging/permissions.js';
+import { ensureFlowClaims, routeAfterGate } from '/nivelato-staging/geo.js';
 
 const escapeHtml = (s) => String(s ?? '')
   .replace(/&/g, '&amp;')

@@ -1027,7 +1027,7 @@ function showSkeletonHead() {
 
 async function initFirebase() {
   const [{ auth, db }, authMod, fsMod] = await Promise.all([
-    import('/firebase-config.js'),
+    import('/nivelato-staging/firebase-config.js'),
     import('https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js'),
     import('https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js')
   ]);
@@ -1057,7 +1057,7 @@ async function initFirebase() {
     try {
       /* Best effort claim minting, same as the sibling pages, so org
          reads gated on flow claims can succeed. Fails soft. */
-      const geo = await import('/geo.js');
+      const geo = await import('/nivelato-staging/geo.js');
       await geo.ensureFlowClaims();
       const res2 = await user.getIdTokenResult();
       if (res2 && res2.claims && res2.claims.flow) claimsFlow = String(res2.claims.flow);
@@ -1099,7 +1099,7 @@ async function initFirebase() {
          primary source, claims.role the fallback, unknown stays shut. */
       let canManage = false;
       try {
-        const permsMod = await import('/permissions.js');
+        const permsMod = await import('/nivelato-staging/permissions.js');
         const src = userData || (claimsRole ? { role: claimsRole } : null);
         if (src) canManage = permsMod.makePermChecker(src)('userManagement') === true;
       } catch (_) { canManage = false; }

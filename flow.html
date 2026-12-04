@@ -944,13 +944,13 @@
 <script src="/nivelato-staging/niv-brandmark.js"></script>
 <script src="/nivelato-staging/wizard.js"></script>
 <script type="module">
-import { auth, db, storage } from '/firebase-config.js';
+import { auth, db, storage } from '/nivelato-staging/firebase-config.js';
 import { onAuthStateChanged, getIdToken } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js';
 import { getDoc, getDocs, doc, collection, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-storage.js';
-import { resolveLang } from '/niv-user.js';
-import { ensureFlowClaims } from '/geo.js';
-import { makePermChecker } from '/permissions.js';
+import { resolveLang } from '/nivelato-staging/niv-user.js';
+import { ensureFlowClaims } from '/nivelato-staging/geo.js';
+import { makePermChecker } from '/nivelato-staging/permissions.js';
 
 /* New measurement flow (Giulia's boards, Oct 12 2026). Since Oct 29
    2026 this is THE measurement flow: the beta system was killed, all
@@ -2284,7 +2284,7 @@ $('flow-send').addEventListener('click', async () => {
   }
 });
 $('flow-saved-dashboard').addEventListener('click', () => {
-  window.location.href = '/dashboard.html';
+  window.location.href = '/nivelato-staging/dashboard.html';
 });
 $('flow-saved-new').addEventListener('click', () => resetFlow());
 
@@ -2343,18 +2343,18 @@ document.addEventListener('click', (e) => {
   }
 });
 $('flow-menu-settings').addEventListener('click', () => {
-  window.location.href = '/account/settings';
+  window.location.href = '/nivelato-staging/account/settings';
 });
 $('flow-menu-dashboard').addEventListener('click', () => {
   menu.classList.remove('open');
   if (state.touched) {
     $('flow-guard').classList.add('open');
   } else {
-    window.location.href = '/dashboard.html';
+    window.location.href = '/nivelato-staging/dashboard.html';
   }
 });
 $('flow-guard-cancel').addEventListener('click', () => $('flow-guard').classList.remove('open'));
-$('flow-guard-go').addEventListener('click', () => { window.location.href = '/dashboard.html'; });
+$('flow-guard-go').addEventListener('click', () => { window.location.href = '/nivelato-staging/dashboard.html'; });
 $('flow-guard').addEventListener('click', (e) => {
   if (e.target === $('flow-guard')) $('flow-guard').classList.remove('open');
 });
