@@ -780,6 +780,27 @@
     }
 </style>
 <link rel="stylesheet" href="niv-minimal.css?v=1">
+<style id="prose-login">
+/* prose restyle: one sentence, inline inputs, underlined actions */
+body,body.qgc-theme{background:#0a0a0a!important;color:#ededed;align-items:flex-start;justify-content:flex-start}
+.site-header,.corner-label,.photo-credit,.brand-panel,body::before,body::after{display:none!important}
+.card,.card.split-card,.split,.main-panel{background:transparent!important;border:0!important;box-shadow:none!important;max-width:760px!important;width:100%;padding:0!important;backdrop-filter:none!important}
+.split{display:block!important}
+.main-panel{padding:12vh 24px 0!important;margin:0 auto}
+.pl-p{font-size:clamp(1.35rem,3.4vw,1.9rem);line-height:2;color:#a8a8a8;margin:0 0 26px}
+.pl-p input{font:inherit;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;box-shadow:none!important;padding:0 2px!important;width:11em;max-width:100%;outline:0;height:auto!important;display:inline-block}
+.pl-p input[type=password]{width:7em}
+.pl-p input:focus{border-bottom-color:#ededed!important}
+.pl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pl-actions{display:flex;gap:28px;align-items:baseline}
+.pl-actions .btn-primary{font:inherit;font-size:1.1rem;width:auto!important;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #ededed!important;border-radius:0!important;padding:4px 0!important;margin:0!important;box-shadow:none!important;cursor:pointer}
+.pl-actions .forgot-link{color:#a8a8a8!important;text-decoration:underline;text-decoration-color:#444}
+.error-msg{color:#d46a6a}
+/* other login states (2FA, signup, add account, travel) share the same quiet look */
+.main-panel input:not([type=checkbox]):not([type=radio]){background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;color:#ededed!important;box-shadow:none!important}
+.main-panel button:not(.niv-lang-current):not(.account-add){background:transparent!important;color:#ededed!important;border:0!important;border-bottom:1px solid #ededed!important;border-radius:0!important;width:auto;box-shadow:none!important}
+.main-panel .field label{color:#a8a8a8}
+</style>
 </head>
 <body>
 <div class="mtn-backdrop" aria-hidden="true"><img src="./assets/mountains-oeschinensee.jpg" alt="" /></div>
@@ -821,18 +842,10 @@
       </div>
 
   <div id="form-login">
-    <form id="login-form" autocomplete="on" onsubmit="return false">
-      <div class="field">
-        <label for="login-email" data-i18n="label_email">Correo electrónico</label>
-        <input type="email" id="login-email" name="email" data-i18n-ph="ph_email" placeholder="correo@taller.com" autocomplete="email" />
-      </div>
-      <div class="field">
-        <label for="login-pass" data-i18n="label_password">Contraseña</label>
-        <input type="password" id="login-pass" name="password" data-i18n-ph="ph_password" placeholder="••••••••" autocomplete="current-password" />
-      </div>
-      <button class="btn-primary" id="btn-login" type="submit" data-i18n="btn_login">Entrar</button>
+    <form id="login-form" class="pl-form" autocomplete="on" onsubmit="return false">
+      <p class="pl-p"><span data-i18n="prose_a"></span><label for="login-email" class="pl-sr" data-i18n="label_email"></label><input type="email" id="login-email" name="email" data-i18n-ph="ph_email" autocomplete="email" /><span data-i18n="prose_b"></span><label for="login-pass" class="pl-sr" data-i18n="label_password"></label><input type="password" id="login-pass" name="password" data-i18n-ph="ph_password" autocomplete="current-password" /><span>.</span></p>
+      <div class="pl-actions"><button class="btn-primary" id="btn-login" type="submit" data-i18n="btn_login"></button><a href="#" id="forgot-link" class="forgot-link" data-i18n="forgot"></a></div>
     </form>
-    <div style="text-align:center;margin-top:10px;"><a href="#" id="forgot-link" class="forgot-link" data-i18n="forgot">¿Olvidaste tu contraseña?</a></div>
     <div class="error-msg" id="login-error" role="alert"></div>
   </div>
     </div>
@@ -902,6 +915,8 @@
         ph_pass_min: 'Mínimo 6 caracteres',
         ph_shop: 'Vidriería Ejemplo',
         ph_empcode: 'ABC123',
+        prose_a: 'Entra a Nivelato con ',
+        prose_b: ' y ',
         btn_login: 'Entrar',
         btn_login_busy: 'Entrando...',
         btn_signup: 'Solicitar acceso',
@@ -1059,6 +1074,8 @@
         ph_pass_min: 'Minimum 6 characters',
         ph_shop: 'Example Glass Shop',
         ph_empcode: 'ABC123',
+        prose_a: 'Sign in to Nivelato with ',
+        prose_b: ' and ',
         btn_login: 'Sign in',
         btn_login_busy: 'Signing in...',
         btn_signup: 'Request access',
@@ -1688,18 +1705,10 @@
       <div class="main-panel" data-envmark-card>
         ${accountsSectionHTML() || '<div class="accounts-head">' + langSelectorHTML() + '</div>'}
         ${qgi ? '' : `<div id="form-login">
-          <form id="login-form" autocomplete="on" onsubmit="return false">
-            <div class="field">
-              <label for="login-email" data-i18n="label_email"></label>
-              <input type="email" id="login-email" name="email" data-i18n-ph="ph_email" autocomplete="email" />
-            </div>
-            <div class="field">
-              <label for="login-pass" data-i18n="label_password"></label>
-              <input type="password" id="login-pass" name="password" data-i18n-ph="ph_password" autocomplete="current-password" />
-            </div>
-            <button class="btn-primary" id="btn-login" type="submit" data-i18n="btn_login"></button>
-          </form>
-          <div style="text-align:center;margin-top:10px;"><a href="#" id="forgot-link" class="forgot-link" data-i18n="forgot"></a></div>
+          <form id="login-form" class="pl-form" autocomplete="on" onsubmit="return false">
+      <p class="pl-p"><span data-i18n="prose_a"></span><label for="login-email" class="pl-sr" data-i18n="label_email"></label><input type="email" id="login-email" name="email" data-i18n-ph="ph_email" autocomplete="email" /><span data-i18n="prose_b"></span><label for="login-pass" class="pl-sr" data-i18n="label_password"></label><input type="password" id="login-pass" name="password" data-i18n-ph="ph_password" autocomplete="current-password" /><span>.</span></p>
+      <div class="pl-actions"><button class="btn-primary" id="btn-login" type="submit" data-i18n="btn_login"></button><a href="#" id="forgot-link" class="forgot-link" data-i18n="forgot"></a></div>
+    </form>
           <div class="error-msg" id="login-error" role="alert"></div>
         </div>`}
       </div>
