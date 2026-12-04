@@ -67,7 +67,7 @@ try{var c='; '+document.cookie;var cm=c.match(/; niv-compact-sidebar=([01])(?:;|
 <style>
 .niv-prose-setup{max-width:34ch;margin:12px 0 40px}
 .ps-p{font-size:1.6rem;line-height:1.9;color:#a8a8a8;margin:0 0 20px}
-.ps-slide{margin-bottom:36px}
+.ps-slide,.ps-slide .ps-p{display:inline}.ps-slide[hidden]{display:none}.ps-slide .ps-p::after{content:' '}.ps-actions{display:none!important}#co-prose{margin-bottom:28px}
 .ps-p input{max-width:100%;font:inherit;color:#ededed!important;background:transparent!important;border:0!important;border-bottom:1px solid #666!important;border-radius:0!important;width:9em;padding:0 2px!important;outline:0}
 .ps-p input.ps-s{width:3.2em;text-align:center}
 .ps-p input:focus{border-bottom-color:#ededed!important}
@@ -818,6 +818,9 @@ onAuthStateChanged(auth, async (user) => {
     
     $('ps-save-name').onclick=function(){$('co-name').value=$('ps-name').value;$('co-profile-status').textContent='';window.saveCompanyProfile();done('co-profile-status')};
     $('ps-save-quote').onclick=function(){$('co-prefijo').value=$('ps-prefijo').value;$('co-tasaivu').value=String(Number($('ps-ivu').value)/100);$('co-validez').value=$('ps-validez').value;$('co-quote-status').textContent='';window.saveQuoteSettings();done('co-quote-status')};
+    ['ps-name'].forEach(function(i){$(i).addEventListener('change',function(){$('ps-save-name').click()})});
+    ['ps-prefijo','ps-ivu','ps-validez'].forEach(function(i){$(i).addEventListener('change',function(){$('ps-save-quote').click()})});
+    ['ps-name','ps-prefijo','ps-ivu','ps-validez'].forEach(function(i){$(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$(i).blur()}})});
     $('ps-toggle').onclick=function(e){e.preventDefault();document.body.classList.toggle('co-classic')};
     window.addEventListener('niv:lang',text);
   }
