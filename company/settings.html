@@ -826,6 +826,10 @@ onAuthStateChanged(auth, async (user) => {
     ['ps-name','ps-prefijo','ps-ivu','ps-validez'].forEach(function(i){$(i).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$(i).blur()}})});
     $('ps-toggle').onclick=function(e){e.preventDefault();document.body.classList.toggle('co-classic')};
     window.addEventListener('niv:lang',text);
+    var syncN=0,syncT=setInterval(function(){syncN++;if(syncN>40){clearInterval(syncT);return}
+      [['ps-prefijo','co-prefijo'],['ps-validez','co-validez']].forEach(function(m){if(document.activeElement!==$(m[0])&&$(m[1]).value&&$(m[0]).value!==$(m[1]).value)$(m[0]).value=$(m[1]).value});
+      if(document.activeElement!==$('ps-ivu')&&$('co-tasaivu').value!==''){var v=Math.round(Number($('co-tasaivu').value)*1000)/10;if(Number($('ps-ivu').value)!==v)$('ps-ivu').value=v}
+    },500);
   }
   var t=setInterval(function(){init();if(inited)clearInterval(t)},400);
 })();
