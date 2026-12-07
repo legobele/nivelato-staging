@@ -230,8 +230,7 @@ html, body { background: var(--niv-bg); color: var(--niv-text); }
      list (the navigation model), the banner zone and the user chip.
      Ported from flow.html's rail, the v1.2.11 implementation. -->
 <aside id="wiz-sidebar" aria-label="Nivelato">
-  <div class="wiz-watermark" id="wiz-watermark" hidden></div>
-  <div class="wiz-brand">Nivelato</div>
+    <div class="wiz-brand">Nivelato</div>
   <div class="wiz-context">
     <div id="wiz-ctx-customer"><span class="dim" data-i18n="noCustomer">Sin cliente todavía</span></div>
     <div id="wiz-ctx-project"><span class="dim" data-i18n="noProject">Sin proyecto todavía</span></div>
@@ -689,25 +688,6 @@ Verifique todas las medidas calculadas con mediciones manuales antes de cotizar 
       var pl = document.createElement('span'); pl.className = 'plan'; pl.textContent = t('freePlan');
       banner.appendChild(pl);
     }
-  }
-
-  /* testing watermark: only on non-production hosts, with the actual
-     running build's version (VERSION file) and commit (the public
-     backend registry projection), never placeholder values */
-  var wm = document.getElementById('wiz-watermark');
-  if (wm && host !== 'app.nivelatolabs.com') {
-    fetch('VERSION').then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
-      v = (v || '').trim();
-      if (!v) return;
-      wm.textContent = 'TEST-- v' + v;
-      wm.hidden = false;
-      return fetch('https://firestore.googleapis.com/v1/projects/nivelato-app/databases/(default)/documents/app_updates/backend')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) {
-          var sha = j && j.fields && j.fields.backendCommit && j.fields.backendCommit.stringValue;
-          if (sha) wm.textContent = 'TEST-- v' + v + ' (' + sha.slice(0, 7) + ')';
-        }).catch(function () {});
-    }).catch(function () {});
   }
 
   /* photo preview visibility drives the empty state */
