@@ -220,7 +220,7 @@ html, body { background: var(--niv-bg); color: var(--niv-text); }
 #nv-modal-body { color: var(--niv-text-dim); }
 </style>
 
-<link rel="stylesheet" href="niv-minimal.css?v=2">
+<link rel="stylesheet" href="niv-minimal.css?v=3">
 </head>
 <body>
 <div id="app-shell">
@@ -629,10 +629,13 @@ Verifique todas las medidas calculadas con mediciones manuales antes de cotizar 
   function syncContext() {
     var c = document.getElementById('wiz-ctx-customer');
     var p = document.getElementById('wiz-ctx-project');
-    if (c) c.innerHTML = ''; if (p) p.innerHTML = '';
-    var cv = val('customer-name'), pv = val('project-name');
-    if (c) { if (cv) c.textContent = cv; else { var s1 = document.createElement('span'); s1.className = 'dim'; s1.textContent = t('noCustomer'); c.appendChild(s1); } }
-    if (p) { if (pv) p.textContent = pv; else { var s2 = document.createElement('span'); s2.className = 'dim'; s2.textContent = t('noProject'); p.appendChild(s2); } }
+    var cv = (val('customer-name') || '').trim(), pv = (val('project-name') || '').trim();
+    if (c) c.textContent = cv;
+    if (p) p.textContent = pv;
+    if (c) c.hidden = !cv;
+    if (p) p.hidden = !pv;
+    var w = document.querySelector('.wiz-context');
+    if (w) w.hidden = !cv && !pv;
   }
   ['customer-name', 'project-name', 'location-name', 'area-name'].forEach(function (id) {
     var el = document.getElementById(id);
