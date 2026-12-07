@@ -8,7 +8,7 @@
 <title>Nivelato - Nueva medida</title>
 <meta name="description" content="Nueva medida en Nivelato: captura las dimensiones del hueco, aplica el offset y deja la medida lista para cotizar en minutos.">
 <meta name="robots" content="noindex, nofollow">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/nivelato-staging/niv-dark.css" />
 <style>
   * { box-sizing: border-box; }
@@ -377,7 +377,7 @@
      Presentational only. */
   body::before {
     content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-    background-image: url('./assets/mountains-oeschinensee.jpg');
+    background-image: url('./assets/mountains-oeschinensee.webp');
     background-size: cover; background-position: center 25%;
     filter: grayscale(1) contrast(1.05) brightness(.5);
     opacity: .5;
@@ -598,6 +598,10 @@ body::before,body::after,.photo-credit,.flow-watermark{display:none!important}
 .flow-ring{display:none!important}
 @media(max-width:800px){#flow-sections,.flow-hint,.flow-plan-card{display:none!important}.flow-rail{min-height:0!important;height:auto!important;padding-bottom:8px!important}}
 </style>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js">
+<script src="./niv-fast.js" defer></script>
 </head>
 <body data-envmark-interstitial>
 <div class="photo-credit">Foto: <a href="https://commons.wikimedia.org/wiki/File:20190725_Oeschinensee-Panorama,_Kandersteg_(06540-42_stitch).jpg" target="_blank" rel="noopener noreferrer">© Günter Seggebäing, Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></div>

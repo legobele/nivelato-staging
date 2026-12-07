@@ -40,8 +40,7 @@
   <script>window.NivEnvMarkConfig = { signinButtons: ['#btn-google'] };</script>
   <script src="./niv-envmark.js"></script>
   <link rel="stylesheet" href="niv-dark.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
     <style>
     :root{
       --bg:#050505; --bg2:#0a0a0b; --card:#0e0e10; --line:#26262b;
@@ -679,7 +678,7 @@
    wordmark family is held in one token. Anybody is set at weight
    900 and 150% width; .08em spacing keeps it airy without making
    the expanded letterforms weak. */
-@font-face{font-family:'Anybody';src:url('./assets/fonts/Anybody-Variable.ttf') format('truetype');font-weight:100 900;font-stretch:50% 150%;font-display:swap}
+@font-face{font-family:'Anybody';src:url('./assets/fonts/Anybody-latin.woff2') format('woff2');font-weight:100 900;font-stretch:50% 150%;font-display:swap}
 .site-header{--wordmark-font:'Anybody','Archivo Black',system-ui,sans-serif;--wordmark-spacing:.08em;height:118px;padding:22px 20px 10px;align-items:flex-start;justify-content:center;background:transparent;pointer-events:none}
 .site-header::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.46),rgba(0,0,0,0) 88%);pointer-events:none}
 .site-header .variant-lockup{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:9px;max-width:calc(100vw - 112px);color:#fff;text-decoration:none;pointer-events:auto}
@@ -801,9 +800,14 @@ body,body.qgc-theme{background:#0a0a0a!important;color:#ededed;align-items:flex-
 .main-panel button:not(.niv-lang-current):not(.account-add){background:transparent!important;color:#ededed!important;border:0!important;border-bottom:1px solid #ededed!important;border-radius:0!important;width:auto;box-shadow:none!important}
 .main-panel .field label{color:#a8a8a8}
 </style>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js">
+<script src="./niv-fast.js" defer></script>
 </head>
 <body>
-<div class="mtn-backdrop" aria-hidden="true"><img src="./assets/mountains-oeschinensee.jpg" alt="" /></div>
+<div class="mtn-backdrop" aria-hidden="true"><img src="./assets/mountains-oeschinensee.webp" alt="" /></div>
 <div class="entry-claim" aria-hidden="true">Field measurement, reinvented</div>
 <div class="pane-motif" aria-hidden="true"><svg viewBox="0 0 600 600" fill="none" stroke="#fafafa" stroke-width="1">
 <rect x="110" y="90" width="380" height="420" stroke-opacity="0.55"/>
@@ -3930,7 +3934,6 @@ body,body.qgc-theme{background:#0a0a0a!important;color:#ededed;align-items:flex-
   }
 </script>
 <!-- Cloudflare Web Analytics -->
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "ba83c66be7af41d899cb499dfa1442c8"}'></script>
 <!-- End Cloudflare Web Analytics -->
 </body>
 </html>

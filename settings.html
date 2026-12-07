@@ -14,7 +14,7 @@
 <link rel="icon" href="/nivelato-staging/favicon.ico" sizes="48x48" />
 <link rel="apple-touch-icon" href="/nivelato-staging/apple-touch-icon.png" />
 <title data-i18n="docTitle">Nivelato - Ajustes</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css" />
 <link rel="stylesheet" href="niv-dark.css" />
 
@@ -102,6 +102,11 @@ html, body { overflow-y: auto !important; }
 /* no descriptive taglines under headings; denied/error notices stay */
 .niv-card-desc:not(#ov-denied-desc):not([data-i18n="deniedDesc"]),.niv-page-sub:not(#ov-sub){display:none!important}
 </style>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js">
+<script src="./niv-fast.js" defer></script>
 </head>
 <body>
 <button type="button" class="niv-mobile-nav-toggle" id="niv-mobile-nav-toggle" aria-expanded="false" aria-controls="user-settings-sidebar"><span aria-hidden="true">&#9776;</span><span data-i18n="mobileNav">Navegación</span></button>
