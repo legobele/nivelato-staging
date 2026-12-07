@@ -2,7 +2,7 @@
 // precached file changes. A version bump is required for the update to take
 // effect — activate() deletes every cache whose name !== CACHE, so without a
 // new name the old precache survives and the changed list never installs.
-const CACHE = 'nivelato-v89';
+const CACHE = 'nivelato-v90';
 // App shell: every file that must exist for the app to work offline.
 // (Keep this list in sync with the repo — a missing file used to make
 // addAll() reject and silently skip the ENTIRE precache.)
@@ -41,6 +41,7 @@ const URLS = [
   './session-bridge-core.js',
   './app.css',
   './niv-fast.js',
+  './login-app.js',
   './niv-minimal.css?v=3',
   './assets/fonts/inter-latin.woff2',
   './manifest.json',
