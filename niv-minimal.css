@@ -57,3 +57,11 @@ h1,h2,h3,h4,.brand{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue"
 /* login buttons gap */
 .stay-row,.stay-btns,[class*="stay"]{gap:24px}
 #btn-save-yes,#btn-save-no{display:inline-block!important;margin:10px 28px 0 0!important}
+
+/* no-slop pass: no tracked uppercase eyebrows, no decorative badges, flat fills, no glass */
+*{letter-spacing:normal!important}
+body *:not(input):not(select):not(textarea){text-transform:none!important}
+.org-badge,#tier-badge,.niv-soon,.flow-graph-tag,.flow-summary-note,[class*="eyebrow"],[class*="-tag"]:not(.niv-tag-keep){display:none!important}
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.niv-nav-btn.active,.niv-media-tab.active,.niv-tab.active{background:#1c1c1c!important;color:#fafafa!important}
+.niv-sidebar-section-title,.niv-nav-section,.niv-section-label,#view-home .home-workshop-qr-title{font-family:inherit!important;font-weight:500!important;color:#7a7a7a!important}
