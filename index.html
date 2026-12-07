@@ -78,6 +78,7 @@
 .wiz-progress-row { display: flex; align-items: center; gap: 12px; }
 .wiz-progress-row #progress-bar-wrap { flex: 1 1 auto; height: 6px; border-radius: 999px; overflow: hidden; }
 .wiz-progress-label { font-family: var(--niv-font-mono, 'JetBrains Mono', monospace); font-size: 11px; color: var(--niv-text-dim); white-space: nowrap; }
+.wiz-progress-row[hidden], .wiz-sections[hidden] { display: none !important; }
 .wiz-sections { display: flex; flex-direction: column; gap: 2px; }
 .wiz-section { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px; border: none; border-radius: 10px; background: transparent; color: var(--niv-text-dim); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .wiz-section:hover { background: var(--niv-surface-2); color: var(--niv-text); }
@@ -657,6 +658,8 @@ Verifique todas las medidas calculadas con mediciones manuales antes de cotizar 
     }
     var summary = step === 7;
     if (nav) nav.hidden = summary;
+    var prow = document.querySelector('.wiz-progress-row');
+    if (prow) prow.hidden = summary;
     if (sumNav) { sumNav.hidden = !summary; if (summary) buildSummary(); }
     syncPhotoStage(step);
     syncContext();
